@@ -140,10 +140,10 @@ class ChatLogic {
         ),
       };
       content.add(
-        ContentBlock.image(
+        imageBlockOf(
+          image.bytes,
           attachmentId: attachmentId,
           mimeType: image.mimeType,
-          byteSize: image.bytes.length,
           photoMetadata: metadata,
           aiOrigin: image.aiOrigin,
         ),

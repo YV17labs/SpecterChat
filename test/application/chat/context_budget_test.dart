@@ -28,8 +28,8 @@ const _image = ContentBlock.image(
   byteSize: 3,
 );
 
-/// A user message heavy enough to matter beside [kImageTokens]: 1000
-/// tokens of text, plus the framing.
+/// A user message heavy enough to matter beside an image: 1000 tokens of
+/// text, plus the framing.
 Message _heavy(String id) => _user('x' * 4000, id: id);
 
 /// The text a tool result still carries.
@@ -52,11 +52,31 @@ void main() {
       expect(estimateMessageTokens(_user('éé')), kMessageTokens + 1);
     });
 
-    test('an image is a flat cost, whatever it weighs on disk', () {
+    test('an image costs a token per 32 × 32 square of it', () {
+      ContentBlock sized(int width, int height) => ContentBlock.image(
+        attachmentId: 'att',
+        mimeType: 'image/png',
+        byteSize: 3,
+        width: width,
+        height: height,
+      );
+      // What qwen3.8 was measured to take for this one: 2759 with framing.
+      expect(
+        estimateMessageTokens(_assistant([sized(2048, 1370)])),
+        kMessageTokens + 64 * 43,
+      );
+      expect(
+        estimateMessageTokens(_assistant([sized(512, 300)])),
+        kMessageTokens + 16 * 10,
+      );
+    });
+
+    test('one of unknown size counts as the largest the app attaches', () {
       expect(
         estimateMessageTokens(_assistant([_image])),
-        kMessageTokens + kImageTokens,
+        kMessageTokens + kUnsizedImageTokens,
       );
+      expect(kUnsizedImageTokens, imageTokens(width: 2048, height: 1365));
     });
 
     test('reasoning is not counted: it never reaches the wire', () {
@@ -85,7 +105,7 @@ void main() {
     test('a tool result counts the text and the images it returned', () {
       expect(
         estimateMessageTokens(_toolResult('xxxx', id: 'a', image: true)),
-        kMessageTokens + 1 + kImageTokens,
+        kMessageTokens + 1 + kUnsizedImageTokens,
       );
     });
   });
@@ -226,7 +246,8 @@ void main() {
         _assistant([_image], id: 'd'),
       ];
       // Room for one picture and the text, not for two pictures.
-      const window = ContextBudget(contextLength: 1300, answerTokens: 0);
+      const length = kUnsizedImageTokens * 3 ~/ 2;
+      const window = ContextBudget(contextLength: length, answerTokens: 0);
 
       final withoutLimit = trimHistory(history, window);
       expect(withoutLimit.droppedRuns, 1);
@@ -235,7 +256,7 @@ void main() {
       final withLimit = trimHistory(
         history,
         const ContextBudget(
-          contextLength: 1300,
+          contextLength: length,
           answerTokens: 0,
           imageLimit: 1,
         ),

@@ -236,6 +236,8 @@ void main() {
             'byteSize': 3,
             'photoMetadata': null,
             'aiOrigin': null,
+            'width': null,
+            'height': null,
             'base64': 'AQID',
           },
           {
@@ -245,6 +247,8 @@ void main() {
             'byteSize': 9,
             'photoMetadata': null,
             'aiOrigin': null,
+            'width': null,
+            'height': null,
             'base64': null,
           },
         ],

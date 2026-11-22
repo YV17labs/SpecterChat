@@ -65,7 +65,7 @@ void main() {
   });
 
   test('image result is stored as an attachment referenced by id', () async {
-    final bytes = [1, 2, 3, 4];
+    final bytes = pngHeader(width: 2880, height: 1800);
     final mcp = FakeMcpService({
       'shot': (_) => McpToolResult(
         content: [
@@ -81,7 +81,8 @@ void main() {
     final block = saved.single.content.single as ToolResultContentBlock;
     final image = block.resultContent.single as ImageContentBlock;
     expect(image.mimeType, 'image/png');
-    expect(image.byteSize, 4);
+    expect(image.byteSize, 24);
+    expect((image.width, image.height), (2880, 1800));
     expect(attachments.rows[image.attachmentId]!.bytes, bytes);
     expect(block.rawResponse, isNot(contains(base64Encode(bytes))));
   });

@@ -137,7 +137,11 @@ void main() {
         conversationId: 'c',
         text: 'look',
         images: [
-          DescribedImage(bytes: Uint8List(3), mimeType: 'image/png'),
+          DescribedImage(
+            bytes: pngHeader(width: 1024, height: 768),
+            mimeType: 'image/png',
+          ),
+          // No header to read a size from.
           DescribedImage(
             bytes: Uint8List(5),
             mimeType: 'image/jpeg',
@@ -151,7 +155,9 @@ void main() {
         const ContentBlock.image(
           attachmentId: 'a1',
           mimeType: 'image/png',
-          byteSize: 3,
+          byteSize: 24,
+          width: 1024,
+          height: 768,
         ),
         const ContentBlock.image(
           attachmentId: 'a2',

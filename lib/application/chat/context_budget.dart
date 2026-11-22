@@ -1,14 +1,21 @@
 import '../../domain/models/message.dart';
 import '../conversations/conversation_runs.dart';
 
-/// Tokens counted for one image, whatever its size.
-///
-/// What an image really costs depends on the model — tiles for OpenAI,
-/// pixels over 750 for Anthropic, a projector's own patch count for a
-/// local vision model — and an OpenAI-compatible server says none of it.
-/// Continue, which also speaks to every backend and cannot know either,
-/// counts a flat 1024 (`core/llm/countTokens.ts`); this follows it.
-const int kImageTokens = 1024;
+/// Tokens counted for a picture of [width] × [height] pixels before it is
+/// sent: one per 32 × 32 square. That is how Qwen's vision encoder sees a
+/// picture (16-pixel patches merged two by two) — measured on qwen3.8
+/// through Ollama, a 2048 × 1370 picture took 2759 tokens, its 64 × 43
+/// squares and their framing — and a middle for the models that cut one
+/// otherwise (tiles for OpenAI, pixels over 750 for Anthropic). What a
+/// request really took, the server says after it (`usage`).
+int imageTokens({required int width, required int height}) =>
+    ((width + 31) ~/ 32) * ((height + 31) ~/ 32);
+
+/// Tokens counted for a picture whose size was not recorded (written by
+/// an earlier build), a guess: a 3:2 photo at the 2048-pixel cap of
+/// attached pictures. A square one costs 4096, and a tool's or a model's
+/// picture is not capped.
+const int kUnsizedImageTokens = 64 * 43;
 
 /// Bytes of UTF-8 per token. Four is the usual rule of thumb for prose;
 /// JSON and code run denser, which is part of what [kBudgetBuffer] is
@@ -106,16 +113,17 @@ typedef HistoryTrim = ({
 /// would trim a history that fits. A tool result is counted as the text
 /// the model is given, not as the whole server answer kept beside it.
 int estimateMessageTokens(Message message) {
-  final (:bytes, :images) = _countBlocks(message.content);
+  final (:bytes, :pictures) = _countBlocks(message.content);
   return kMessageTokens +
       (bytes + kBytesPerToken - 1) ~/ kBytesPerToken +
-      images * kImageTokens;
+      pictures;
 }
 
-/// What [blocks] send: the bytes of their text, and how many pictures.
-({int bytes, int images}) _countBlocks(Iterable<ContentBlock> blocks) {
+/// What [blocks] send: the bytes of their text, and the tokens of their
+/// pictures.
+({int bytes, int pictures}) _countBlocks(Iterable<ContentBlock> blocks) {
   var bytes = 0;
-  var images = 0;
+  var pictures = 0;
   for (final block in blocks) {
     switch (block) {
       case TextContentBlock(:final text):
@@ -125,19 +133,21 @@ int estimateMessageTokens(Message message) {
       case ToolResultContentBlock(:final resultContent):
         final inner = _countBlocks(resultContent);
         bytes += inner.bytes;
-        images += inner.images;
+        pictures += inner.pictures;
+      case ImageContentBlock(:final width?, :final height?):
+        pictures += imageTokens(width: width, height: height);
       case ImageContentBlock():
-        images++;
+        pictures += kUnsizedImageTokens;
       case ThinkingContentBlock():
         break;
     }
   }
-  return (bytes: bytes, images: images);
+  return (bytes: bytes, pictures: pictures);
 }
 
 /// [history] cut down to what [budget] allows.
 ///
-/// Images go first, because one is worth a thousand tokens of the
+/// Images go first, because one is worth thousands of tokens of the
 /// conversation that would otherwise be dropped to make room for it.
 /// What still does not fit is dropped a whole run at a time, oldest
 /// first (see [runStartsOf]): anything finer can separate a tool call

@@ -159,11 +159,7 @@ class ToolExecutor {
             ),
           );
           resultContent.add(
-            ContentBlock.image(
-              attachmentId: attachmentId,
-              mimeType: mimeType,
-              byteSize: bytes.length,
-            ),
+            imageBlockOf(bytes, attachmentId: attachmentId, mimeType: mimeType),
           );
           // The bytes are the attachment's; the item keeps the rest.
           rawItems.add({

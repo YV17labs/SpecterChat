@@ -418,6 +418,19 @@ Future<void> storePhotoMetadata(
 Uint8List fakePngBytes([int tag = 0]) =>
     Uint8List.fromList([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, tag]);
 
+/// The start of a PNG of [width] × [height]: as far as its header, which
+/// is all `imageSizeOf` reads.
+Uint8List pngHeader({required int width, required int height}) {
+  final b = ByteData(24)
+    ..setUint32(0, 0x89504E47)
+    ..setUint32(4, 0x0D0A1A0A)
+    ..setUint32(8, 13)
+    ..setUint32(12, 0x49484452) // IHDR
+    ..setUint32(16, width)
+    ..setUint32(20, height);
+  return b.buffer.asUint8List();
+}
+
 /// [IFileSaver] that "saves" into [saved] without a dialog, or cancels
 /// when [cancel] is set.
 class FakeFileSaver implements IFileSaver {

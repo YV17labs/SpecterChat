@@ -455,10 +455,10 @@ class ChatSession {
       mimeType: mimeType,
     );
     _accumulator.addImage(
-      ImageContentBlock(
+      imageBlockOf(
+        bytes,
         attachmentId: attachmentId,
         mimeType: mimeType,
-        byteSize: bytes.length,
         photoMetadata: metadata,
         aiOrigin: origin,
       ),

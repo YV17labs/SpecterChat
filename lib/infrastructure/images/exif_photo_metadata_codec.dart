@@ -94,7 +94,7 @@ _Blocks _blocksOf(Uint8List bytes) => switch (sniffImageMime(bytes)) {
 
 /// What describes the destination file itself: EXIF orientation (when not
 /// the default) and pixel size.
-typedef _Own = ({int? orientation, (int, int)? size});
+typedef _Own = ({int? orientation, ImageSize? size});
 
 /// The IFD0 orientation of [exif], when it is not the default.
 int? _orientationOf(Uint8List? exif) {
@@ -263,30 +263,13 @@ _Blocks _jpegBlocks(Uint8List b) {
   );
 }
 
-/// `(width, height)` from the frame header.
-(int, int)? _jpegSize(Uint8List b, List<_Segment> segments) {
-  for (final s in segments) {
-    final isFrame =
-        s.marker >= 0xC0 &&
-        s.marker <= 0xCF &&
-        s.marker != 0xC4 &&
-        s.marker != 0xC8 &&
-        s.marker != 0xCC;
-    if (isFrame && s.payload + 5 <= s.end) {
-      final p = s.payload;
-      return ((b[p + 3] << 8) | b[p + 4], (b[p + 1] << 8) | b[p + 2]);
-    }
-  }
-  return null;
-}
-
-/// [b] with [m] as its metadata; one walk of the file serves the
-/// orientation, the size and the splice.
+/// [b] with [m] as its metadata, keeping the file's own orientation and
+/// size.
 Uint8List _writeJpeg(Uint8List b, PhotoMetadataBlocks m, AiOrigin? mark) {
   final (:segments, :scan) = _jpegSegments(b);
   final blocks = _blocksToWrite(m, (
     orientation: _orientationOf(_jpegExif(b, segments)),
-    size: _jpegSize(b, segments),
+    size: imageSizeOf(b),
   ), mark);
   final out = BytesBuilder(copy: false)..add(const [0xFF, 0xD8]);
   var i = 0;
@@ -421,18 +404,17 @@ PhotoText? _pngText(String type, Uint8List d) {
   return text == null ? null : PhotoText(keyword: keyword, text: text);
 }
 
-/// [b] with [m] as its metadata; one walk of the file serves the
-/// orientation, the size and the splice.
+/// [b] with [m] as its metadata, keeping the file's own orientation and
+/// size.
 Uint8List _writePng(Uint8List b, PhotoMetadataBlocks m, AiOrigin? mark) {
   final chunks = _pngChunks(b);
   final ihdr = chunks.first;
   if (ihdr.type != 'IHDR' || ihdr.dataEnd - ihdr.data < 8) {
     throw const FormatException('PNG: IHDR expected first');
   }
-  final view = ByteData.sublistView(b);
   final blocks = _blocksToWrite(m, (
     orientation: _orientationOf(_pngExif(b, chunks)),
-    size: (view.getUint32(ihdr.data), view.getUint32(ihdr.data + 4)),
+    size: imageSizeOf(b),
   ), mark);
   final out = BytesBuilder(copy: false)
     ..add(_pngSignature)
@@ -782,13 +764,13 @@ const _orientationOnlyExif = [
 Uint8List? _fittedExif(
   List<int> raw, {
   required int orientation,
-  required (int, int)? size,
+  required ImageSize? size,
 }) => _orElse(null, () {
   final out = Uint8List.fromList(raw);
   final t = _Tiff(out);
   final ifd0 = t.ifd0;
   t.setInteger(ifd0[_Tag.orientation], orientation);
-  if (size case (final width, final height)) {
+  if (size case (:final width, :final height)) {
     final exif = t.subIfd(ifd0[_Tag.exifIfd]);
     t
       ..setInteger(ifd0[_Tag.imageWidth], width)

@@ -878,10 +878,11 @@ void main() {
     });
 
     test('a streamed image is stored and persisted on the reply', () async {
+      final drawn = pngHeader(width: 1664, height: 928);
       final llm = FakeLlmService.events([
         [
           const ContentDelta('Here you go'),
-          ImageDelta(bytes: pngBytes, mimeType: 'image/png'),
+          ImageDelta(bytes: drawn, mimeType: 'image/png'),
           const StreamDone(),
         ],
       ]);
@@ -894,8 +895,9 @@ void main() {
       expect(reply.content.first, const ContentBlock.text(text: 'Here you go'));
       final img = reply.content.whereType<ImageContentBlock>().single;
       expect(img.mimeType, 'image/png');
-      expect(img.byteSize, pngBytes.length);
-      expect(attachments.rows[img.attachmentId]?.bytes, pngBytes);
+      expect(img.byteSize, drawn.length);
+      expect((img.width, img.height), (1664, 928));
+      expect(attachments.rows[img.attachmentId]?.bytes, drawn);
     });
 
     test('an image-only reply is kept (not discarded as empty)', () async {

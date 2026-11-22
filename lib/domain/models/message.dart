@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import '../../core/image_mime.dart';
 import 'message_stats.dart';
 import 'photo_metadata.dart';
 
@@ -70,12 +71,18 @@ sealed class ContentBlock with _$ContentBlock {
   /// written: by the chat session for a streamed image, carried along when
   /// the user sends a result again. Blocks written before it existed get it
   /// from their message's role when read (`MessageRepository`).
+  ///
+  /// [width] and [height] are the stored picture's, read from its header
+  /// ([imageBlockOf]): what it costs a request depends on them. `null` for
+  /// a block written before they were kept.
   const factory ContentBlock.image({
     required String attachmentId,
     required String mimeType,
     required int byteSize,
     PhotoMetadataRef? photoMetadata,
     AiOrigin? aiOrigin,
+    int? width,
+    int? height,
   }) = ImageContentBlock;
 
   const factory ContentBlock.toolCall({
@@ -193,6 +200,28 @@ List<ImageContentBlock> referenceImagesOf(List<Message> history) {
     if (images.isNotEmpty) return [images.last];
   }
   return const [];
+}
+
+/// The block for an image stored as [attachmentId]: what [bytes] weigh,
+/// and the size their header gives, which is what the picture costs a
+/// request. The one way a block is made from bytes, so none lacks it.
+ImageContentBlock imageBlockOf(
+  Uint8List bytes, {
+  required String attachmentId,
+  required String mimeType,
+  PhotoMetadataRef? photoMetadata,
+  AiOrigin? aiOrigin,
+}) {
+  final size = imageSizeOf(bytes);
+  return ImageContentBlock(
+    attachmentId: attachmentId,
+    mimeType: mimeType,
+    byteSize: bytes.length,
+    photoMetadata: photoMetadata,
+    aiOrigin: aiOrigin,
+    width: size?.width,
+    height: size?.height,
+  );
 }
 
 /// What [blocks] weigh, the content of a tool result included.

@@ -25,7 +25,7 @@ lib/
   core/                — Theme, logging, app identity, id generation, HTTP
                          User-Agent client. Depends on no other layer.
   core/                — … plus image_mime (magic-byte sniffer, accepted
-                         formats).
+                         formats, pixel size read from the header).
   domain/              — Pure Dart. Freezed models, repository and service
                          contracts (I*Repository, ILlmService, IMcpService,
                          LlmHook), ChatSessionState, CancellationToken.
@@ -539,13 +539,22 @@ the one or two it works from for an Images API turn.
 - **The prompt gets the window less the answer**
   (`GenerationSettings.maxTokens`) less a tenth — the same buffer
   Roo-Code keeps, here absorbing the fact that nothing is measured.
-- **Nothing is measured, because there is nothing to ask.** The app
-  talks to any OpenAI-compatible server: no tokenizer, no
-  `count_tokens`. `estimateMessageTokens` counts UTF-8 bytes over four
-  and a flat `kImageTokens` (1024) per image, which is what Continue
-  does for the same reason. Reasoning is *not* counted — it never
-  reaches the wire, and counting it would trim a history that fits.
-- **Images go before turns do.** One picture is worth a thousand tokens
+- **Nothing is measured before sending, because there is nothing to
+  ask.** The app talks to any OpenAI-compatible server: no tokenizer, no
+  `count_tokens`; what a request took, the server says only after it
+  (`usage`, which the gauge shows). `estimateMessageTokens` counts UTF-8
+  bytes over four, and a picture by its size: one token per 32 × 32
+  square (`imageTokens`), how Qwen's vision encoder sees it — a
+  2048 × 1370 picture was measured at 2759 tokens on qwen3.8, where the
+  flat 1024 counted before was a third of that. The size is read from
+  the file's header when the block is made (`imageBlockOf`, the one way
+  a block is made from bytes; `imageSizeOf` in core), so trimming still
+  loads no bytes; a block written before counts as a 3:2 photo at the
+  2048-pixel cap (`kUnsizedImageTokens`, a guess). Reasoning is *not*
+  counted — it never reaches the wire, and counting it would trim a
+  history that fits. Neither are the system prompt and the tool
+  definitions, which the buffer has to absorb.
+- **Images go before turns do.** One picture is worth thousands of tokens
   of conversation, so the image limit is applied first and only what
   still does not fit costs whole runs.
 - **`imageHistoryLimit` is off by default** (`0` = every image travels).

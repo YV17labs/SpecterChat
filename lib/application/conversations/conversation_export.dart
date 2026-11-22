@@ -195,7 +195,10 @@ const _guide = {
       'JSON schema) in requestContexts[stats.requestContextId]; and every '
       'earlier message of the conversation that still fitted — '
       'stats.droppedRuns and stats.droppedImages say what the context '
-      'budget left out of it, and are 0 when the whole history went. '
+      'budget left out of it, and are 0 when the whole history went; '
+      'stats.estimatedPromptTokens is what the app estimated the request '
+      'weighs before sending it, stats.promptTokens what the server '
+      'counted, and the next request adds what the estimate missed. '
       'The exception is an image model asked through the Images API '
       '(stats.imageApi "imagesEndpoint"): see whatTheModelSees.',
   'whatTheModelSees':

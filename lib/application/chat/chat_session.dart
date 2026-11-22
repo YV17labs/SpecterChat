@@ -223,9 +223,25 @@ class ChatSession {
     if (_isCancelled) return;
     final stored = await deps.messages.getMessages(conversationId);
     final window = _serverWindow == null ? null : await _serverWindow;
+    final tools = enabledToolsOf(deps.activeServers);
+    // What goes out ahead of the history; an image request carries none.
+    final context = deps.profile is ImageRequestProfile
+        ? null
+        : RequestContext(
+            systemPrompt: deps.mergedSystemPrompt,
+            tools: [for (final t in tools) t.copyWith(icons: const [])],
+          );
     final trimmed = trimHistory(
       stored,
       window == null ? deps.budget : deps.budget.withContextLength(window),
+      prelude: estimatePreludeTokens(context),
+      margin: context == null
+          ? 0
+          : missedByEstimate(
+              stored,
+              model: deps.llm.model,
+              endpoint: deps.llm.endpoint,
+            ),
     );
     final history = trimmed.history;
     // Only what this request sends: a chat carries every image of the
@@ -241,6 +257,8 @@ class ChatSession {
     await _streamResponse(
       deps: deps,
       history: history,
+      tools: tools,
+      context: context,
       trim: trimmed,
       hallucinationRetry: hallucinationRetry,
     );
@@ -249,12 +267,13 @@ class ChatSession {
   Future<void> _streamResponse({
     required ChatSessionDeps deps,
     required List<Message> history,
+    required List<McpToolInfo> tools,
+    required RequestContext? context,
     required HistoryTrim trim,
     required int hallucinationRetry,
   }) async {
     _accumulator.reset();
     final messageId = generateId();
-    final tools = enabledToolsOf(deps.activeServers);
     // The profile as this request sends it — one object for the request
     // and for its stats, so the turn records what it was produced with.
     final profile = deps.profile.forTurn(() => _random.nextInt(1 << 31));
@@ -262,10 +281,20 @@ class ChatSession {
       model: deps.llm.model,
       endpoint: deps.llm.endpoint,
       profile: profile,
-      requestContextId: await _storeRequestContext(deps, tools),
+      // Stored under its content's fingerprint: a turn that carries the
+      // same one references the same row.
+      requestContextId: context == null
+          ? null
+          : await deps.conversations.saveRequestContext(
+              conversationId,
+              context,
+            ),
       retry: hallucinationRetry,
       droppedRuns: trim.droppedRuns,
       droppedImages: trim.droppedImages,
+      estimatedPromptTokens: context == null
+          ? null
+          : trim.estimatedPromptTokens,
     );
     final persister = _persister = StreamingPersister(
       messageId: messageId,
@@ -414,24 +443,6 @@ class ChatSession {
     }
 
     await _autoTitleIfNeeded(deps, _accumulator.content.toString());
-  }
-
-  /// The id of what this request carries besides its messages — the system
-  /// prompt as sent and the tool definitions. Stored under its content's
-  /// fingerprint, so a turn that carries the same one references the same
-  /// row. `null` for an image model, sent neither.
-  Future<String?> _storeRequestContext(
-    ChatSessionDeps deps,
-    List<McpToolInfo> tools,
-  ) {
-    if (deps.profile is ImageRequestProfile) return Future.value();
-    return deps.conversations.saveRequestContext(
-      conversationId,
-      RequestContext(
-        systemPrompt: deps.mergedSystemPrompt,
-        tools: [for (final t in tools) t.copyWith(icons: const [])],
-      ),
-    );
   }
 
   /// Write a streamed image's bytes to the attachments table (bound to the

@@ -16,6 +16,7 @@ import 'package:specterchat/domain/models/message.dart';
 import 'package:specterchat/domain/models/message_stats.dart';
 import 'package:specterchat/domain/models/model_info.dart';
 import 'package:specterchat/domain/models/photo_metadata.dart';
+import 'package:specterchat/domain/models/request_context.dart';
 import 'package:specterchat/domain/models/request_profile.dart';
 import 'package:specterchat/domain/services/i_llm_service.dart';
 import 'package:specterchat/domain/services/i_mcp_service.dart';
@@ -162,6 +163,58 @@ void main() {
       final stats = persisted().last.stats as GenerationStats;
       expect(stats.droppedRuns, 1);
       expect(stats.droppedImages, 0);
+    });
+
+    test('a request records what it estimated, prelude included', () async {
+      final llm = FakeLlmService.events([
+        [const ContentDelta('ok'), const StreamDone()],
+      ]);
+      await session(llm).sendMessage('hello');
+      final stats = persisted().last.stats as GenerationStats;
+      expect(
+        stats.estimatedPromptTokens,
+        estimatePreludeTokens(RequestContext(tools: llm.receivedTools.single)) +
+            estimateMessageTokens(llm.receivedHistories.single.single),
+      );
+    });
+
+    test('the next request adds what the estimate missed last time', () async {
+      // An exchange the server counted far above what the app estimated:
+      // 29000 tokens the estimate does not see (template, tokenizer…).
+      await messages.saveMessage(
+        testMessage(
+          MessageRole.user,
+          [ContentBlock.text(text: 'x' * 4000)],
+          id: '000-old',
+          conversationId: _conv,
+        ),
+      );
+      await messages.saveMessage(
+        testMessage(
+          MessageRole.assistant,
+          [const ContentBlock.text(text: 'ok')],
+          id: '001-old',
+          conversationId: _conv,
+          stats: testGenerationStats(
+            model: 'fake-model',
+            endpoint: 'http://fake.local/v1',
+            promptTokens: 30000,
+            estimatedPromptTokens: 1000,
+          ),
+        ),
+      );
+      final llm = FakeLlmService.events([
+        [const ContentDelta('ok'), const StreamDone()],
+      ]);
+      await session(
+        llm,
+        budget: const ContextBudget(contextLength: 32768, answerTokens: 0),
+      ).sendMessage('and now?');
+
+      // Without the 29000 it fitted; with them the earlier exchange goes.
+      final sent = llm.receivedHistories.single;
+      expect(sent.map((m) => m.id), isNot(contains('000-old')));
+      expect((persisted().last.stats as GenerationStats).droppedRuns, 1);
     });
 
     test('a history that fits is sent whole and nothing is recorded', () async {
@@ -630,6 +683,7 @@ void main() {
         profile: const ImageRequestProfile(),
       ).sendMessage('draw');
       expect(statsOf(persisted().last).requestContextId, isNull);
+      expect(statsOf(persisted().last).estimatedPromptTokens, isNull);
       expect(conversations.requestContexts[_conv], isNull);
     });
 

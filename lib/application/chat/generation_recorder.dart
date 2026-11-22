@@ -18,6 +18,7 @@ class GenerationRecorder {
     int retry = 0,
     int droppedRuns = 0,
     int droppedImages = 0,
+    int? estimatedPromptTokens,
     DateTime Function() now = DateTime.now,
     int Function()? elapsedMs,
   }) : _base = GenerationStats(
@@ -30,6 +31,7 @@ class GenerationRecorder {
          retry: retry,
          droppedRuns: droppedRuns,
          droppedImages: droppedImages,
+         estimatedPromptTokens: estimatedPromptTokens,
          startedAt: now().toUtc(),
          durationMs: 0,
          outcome: GenerationOutcome.interrupted,

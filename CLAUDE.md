@@ -552,8 +552,22 @@ the one or two it works from for an Images API turn.
   loads no bytes; a block written before counts as a 3:2 photo at the
   2048-pixel cap (`kUnsizedImageTokens`, a guess). Reasoning is *not*
   counted — it never reaches the wire, and counting it would trim a
-  history that fits. Neither are the system prompt and the tool
-  definitions, which the buffer has to absorb.
+  history that fits.
+- **What the estimate cannot see is learnt from the server.** What goes
+  out ahead of the history — the system prompt, and each tool's name,
+  description and schema (the envelope is the codec's) — is estimated
+  like the rest (`estimatePreludeTokens`, from the turn's
+  `RequestContext`) and counted (`trimHistory(prelude:)`). Each turn
+  records what the app estimated its request weighs
+  (`GenerationStats.estimatedPromptTokens`, without the margin); set
+  against what the server counted (`promptTokens`), the difference is
+  what the estimate misses — the chat template, the tokenizer's ways —
+  and the next request adds it (`missedByEstimate` → `margin:`): the last
+  turn the same model answered at the same endpoint, passing over a turn
+  the server counted below the estimate (too high, or cut by the server
+  itself). That is the server's last count plus an estimate of what was
+  added since; something large added since — a tool result, tools just
+  enabled — is only estimated, and the buffer is there for it.
 - **Images go before turns do.** One picture is worth thousands of tokens
   of conversation, so the image limit is applied first and only what
   still does not fit costs whole runs.
@@ -587,7 +601,8 @@ numbers survive restarts and later settings changes.
   `requestContextId`, retry number, `startedAt` (UTC, ms), `durationMs`,
   `firstTokenMs`, `firstAnswerMs` (first non-reasoning output),
   `fragments`, `promptTokens` / `completionTokens` (`null` without
-  `usage`), `outcome` (`completed` / `cancelled` / `failed` +
+  `usage`), `estimatedPromptTokens` (what the budget counted before
+  sending), `outcome` (`completed` / `cancelled` / `failed` +
   `error` / `interrupted`), and `server`: what the server said besides the
   deltas, verbatim (`usage` with details, `finish_reason`, llama.cpp
   `timings`, the envelope of the first chunk). Derived values

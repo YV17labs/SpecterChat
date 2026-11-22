@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:specterchat/application/chat/context_budget.dart';
 import 'package:specterchat/domain/models/message.dart';
+import 'package:specterchat/domain/models/request_context.dart';
 
 import '../../support/fakes.dart';
 
@@ -119,21 +120,11 @@ void main() {
     test('no window set means nothing is weighed', () {
       const budget = ContextBudget(contextLength: 0, answerTokens: 2000);
       expect(budget.maxPromptTokens, isNull);
-      expect(budget.isUnlimited, isTrue);
     });
 
     test('an answer larger than the window leaves the prompt nothing', () {
       const budget = ContextBudget(contextLength: 1000, answerTokens: 4096);
       expect(budget.maxPromptTokens, 0);
-    });
-
-    test('an image limit alone still gives the budget work to do', () {
-      const budget = ContextBudget(
-        contextLength: 0,
-        answerTokens: 0,
-        imageLimit: 1,
-      );
-      expect(budget.isUnlimited, isFalse);
     });
   });
 
@@ -264,6 +255,78 @@ void main() {
       expect(withLimit.droppedImages, 1);
       expect(withLimit.droppedRuns, 0);
       expect(withLimit.history.map((m) => m.id), ['a', 'b', 'c', 'd']);
+    });
+  });
+
+  group('what goes besides the history', () {
+    test('the prelude: the system prompt, and the tools by their content', () {
+      expect(estimatePreludeTokens(null), 0);
+      expect(estimatePreludeTokens(const RequestContext()), 0);
+      expect(
+        estimatePreludeTokens(RequestContext(systemPrompt: 'x' * 400)),
+        kMessageTokens + 100,
+      );
+      // "search" twice (name, description) and "{}": 14 bytes.
+      expect(estimatePreludeTokens(RequestContext(tools: [tool('search')])), 4);
+    });
+
+    test('missedByEstimate: what the server counted beyond the estimate, '
+        'last time this model answered at this endpoint', () {
+      Message answered(
+        String model,
+        int server,
+        int estimated, {
+        String endpoint = 'http://localhost:11434/v1',
+      }) => testMessage(
+        MessageRole.assistant,
+        [const ContentBlock.text(text: 'ok')],
+        stats: testGenerationStats(
+          model: model,
+          endpoint: endpoint,
+          promptTokens: server,
+          estimatedPromptTokens: estimated,
+        ),
+      );
+      const here = 'http://localhost:11434/v1';
+      final history = [
+        answered('qwen', 9000, 8000),
+        _user('next'),
+        answered('qwen', 5000, 4200),
+        answered('qwen', 7000, 1, endpoint: 'http://elsewhere/v1'),
+        answered('gemma', 99, 1),
+      ];
+      expect(missedByEstimate(history, model: 'qwen', endpoint: here), 800);
+      expect(missedByEstimate(history, model: 'mistral', endpoint: here), 0);
+      // Counted below the estimate (too high, or cut by the server):
+      // passed over for the turn before.
+      expect(
+        missedByEstimate(
+          [...history, answered('qwen', 4000, 5000)],
+          model: 'qwen',
+          endpoint: here,
+        ),
+        800,
+      );
+      expect(missedByEstimate([_user('hi')], model: 'qwen', endpoint: here), 0);
+    });
+
+    test('trimming counts it; the estimate leaves the margin out', () {
+      final history = [_heavy('a'), _user('two', id: 'b')];
+      const budget = ContextBudget(contextLength: 2000, answerTokens: 0);
+      final alone = trimHistory(history, budget);
+      expect(alone.droppedRuns, 0);
+      expect(
+        alone.estimatedPromptTokens,
+        estimateMessageTokens(history[0]) + estimateMessageTokens(history[1]),
+      );
+
+      final withMore = trimHistory(history, budget, prelude: 600, margin: 400);
+      expect(withMore.droppedRuns, 1);
+      expect(withMore.history.map((m) => m.id), ['b']);
+      expect(
+        withMore.estimatedPromptTokens,
+        600 + estimateMessageTokens(history[1]),
+      );
     });
   });
 }

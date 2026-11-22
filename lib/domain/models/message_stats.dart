@@ -96,6 +96,11 @@ sealed class MessageStats with _$MessageStats {
     @Default(0) int droppedRuns,
     @Default(0) int droppedImages,
 
+    /// What the app estimated this request weighs before sending it, set
+    /// against [promptTokens] by the next one (`missedByEstimate`). `null`
+    /// for an image model's, which nothing is weighed for.
+    int? estimatedPromptTokens,
+
     /// Everything else the server said about the turn, verbatim: `usage`
     /// with its details, `finish_reason`, the model it actually ran,
     /// server-side `timings` (llama.cpp)… Later chunks overwrite earlier

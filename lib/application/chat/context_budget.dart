@@ -1,4 +1,8 @@
+import 'dart:convert';
+
 import '../../domain/models/message.dart';
+import '../../domain/models/message_stats.dart';
+import '../../domain/models/request_context.dart';
 import '../conversations/conversation_runs.dart';
 
 /// Tokens counted for a picture of [width] × [height] pixels before it is
@@ -81,9 +85,6 @@ class ContextBudget {
     imageLimit: imageLimit,
   );
 
-  /// Whether nothing can be left out, whatever the history holds.
-  bool get isUnlimited => contextLength <= 0 && imageLimit <= 0;
-
   /// What the prompt may weigh: the window, less the answer, less the
   /// buffer. `null` when no window was set, so nothing is weighed.
   int? get maxPromptTokens {
@@ -104,7 +105,57 @@ typedef HistoryTrim = ({
 
   /// Images taken off the messages that stayed.
   int droppedImages,
+
+  /// What the request is estimated to weigh: the prelude and the history
+  /// kept, not the margin — the next request learns what this estimate
+  /// missed, not what the last correction did.
+  int estimatedPromptTokens,
 });
+
+/// What goes out ahead of the history, estimated like it: the system
+/// prompt, and each tool's name, description and schema. The envelope a
+/// request puts them in is the codec's, and part of what
+/// [missedByEstimate] learns. `0` for no [context] (an image request).
+int estimatePreludeTokens(RequestContext? context) {
+  if (context == null) return 0;
+  var bytes = utf8Length(context.systemPrompt);
+  for (final tool in context.tools) {
+    bytes +=
+        utf8Length(tool.name) +
+        utf8Length(tool.description) +
+        utf8Length(jsonEncode(tool.inputSchema));
+  }
+  return (context.systemPrompt.isEmpty ? 0 : kMessageTokens) + _tokensOf(bytes);
+}
+
+/// What the estimate missed on the last request [model] answered at
+/// [endpoint]: what the server counted ([GenerationStats.promptTokens])
+/// less what the app had estimated ([GenerationStats
+/// .estimatedPromptTokens]) — the chat template, the tokenizer's ways. A
+/// turn the server counted below the estimate is passed over (an
+/// estimate too high, or a server that dropped what overflowed its
+/// window) and an earlier one asked; `0` when none says.
+int missedByEstimate(
+  List<Message> history, {
+  required String model,
+  required String endpoint,
+}) {
+  for (final message in history.reversed) {
+    if (message.stats
+        case GenerationStats(
+          model: final answeredBy,
+          endpoint: final at,
+          :final promptTokens?,
+          :final estimatedPromptTokens?,
+        )
+        when answeredBy == model &&
+            at == endpoint &&
+            promptTokens >= estimatedPromptTokens) {
+      return promptTokens - estimatedPromptTokens;
+    }
+  }
+  return 0;
+}
 
 /// What [message] is estimated to weigh on the wire.
 ///
@@ -114,10 +165,11 @@ typedef HistoryTrim = ({
 /// the model is given, not as the whole server answer kept beside it.
 int estimateMessageTokens(Message message) {
   final (:bytes, :pictures) = _countBlocks(message.content);
-  return kMessageTokens +
-      (bytes + kBytesPerToken - 1) ~/ kBytesPerToken +
-      pictures;
+  return kMessageTokens + _tokensOf(bytes) + pictures;
 }
+
+/// Tokens for [bytes] of UTF-8, rounded up.
+int _tokensOf(int bytes) => (bytes + kBytesPerToken - 1) ~/ kBytesPerToken;
 
 /// What [blocks] send: the bytes of their text, and the tokens of their
 /// pictures.
@@ -145,7 +197,9 @@ int estimateMessageTokens(Message message) {
   return (bytes: bytes, pictures: pictures);
 }
 
-/// [history] cut down to what [budget] allows.
+/// [history] cut down to what [budget] allows, the [prelude] going out
+/// ahead of it and the [margin] — what the estimate missed last time — on
+/// top.
 ///
 /// Images go first, because one is worth thousands of tokens of the
 /// conversation that would otherwise be dropped to make room for it.
@@ -155,44 +209,45 @@ int estimateMessageTokens(Message message) {
 /// run always stays — it holds the message being answered — even when it
 /// alone is over budget, since sending it is the only way to find out
 /// what the server makes of it.
-HistoryTrim trimHistory(List<Message> history, ContextBudget budget) {
-  if (budget.isUnlimited || history.isEmpty) {
-    return (history: history, droppedRuns: 0, droppedImages: 0);
-  }
-
+HistoryTrim trimHistory(
+  List<Message> history,
+  ContextBudget budget, {
+  int prelude = 0,
+  int margin = 0,
+}) {
   final limited = budget.imageLimit > 0
       ? _limitImages(history, budget.imageLimit)
       : (history: history, dropped: 0);
 
   var kept = limited.history;
+  // Each message weighed once; dropping a run subtracts what it cost.
+  final costs = [for (final message in kept) estimateMessageTokens(message)];
+  var tokens = costs.fold(0, (total, cost) => total + cost);
   var droppedRuns = 0;
   final max = budget.maxPromptTokens;
+  final besides = prelude + margin;
 
-  if (max != null) {
-    // Each message weighed once; dropping a run subtracts what it cost.
-    final costs = [for (final message in kept) estimateMessageTokens(message)];
-    var tokens = costs.fold(0, (total, cost) => total + cost);
-    if (tokens > max) {
-      final starts = runStartsOf(kept);
-      var run = 0;
-      var from = 0;
-      while (tokens > max && run + 1 < starts.length) {
-        final end = starts[run + 1];
-        for (var i = from; i < end; i++) {
-          tokens -= costs[i];
-        }
-        from = end;
-        run++;
-        droppedRuns++;
+  if (max != null && tokens + besides > max) {
+    final starts = runStartsOf(kept);
+    var run = 0;
+    var from = 0;
+    while (tokens + besides > max && run + 1 < starts.length) {
+      final end = starts[run + 1];
+      for (var i = from; i < end; i++) {
+        tokens -= costs[i];
       }
-      if (from > 0) kept = kept.sublist(from);
+      from = end;
+      run++;
+      droppedRuns++;
     }
+    if (from > 0) kept = kept.sublist(from);
   }
 
   return (
     history: kept,
     droppedRuns: droppedRuns,
     droppedImages: limited.dropped,
+    estimatedPromptTokens: prelude + tokens,
   );
 }
 

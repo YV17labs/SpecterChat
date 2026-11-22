@@ -630,16 +630,18 @@ Message testMessage(
 /// about needs to be passed.
 GenerationStats testGenerationStats({
   String model = 'qwen3.8:27b-mlx',
+  String endpoint = 'http://localhost:11434/v1',
   DateTime? startedAt,
   int durationMs = 15700,
   int? firstTokenMs = 1700,
   int? firstAnswerMs = 9000,
   int? promptTokens = 25184,
   int? completionTokens = 354,
+  int? estimatedPromptTokens,
   GenerationOutcome outcome = GenerationOutcome.completed,
 }) => GenerationStats(
   model: model,
-  endpoint: 'http://localhost:11434/v1',
+  endpoint: endpoint,
   generation: const GenerationSettings(temperature: 0.6),
   startedAt: startedAt ?? DateTime.utc(2026, 9, 22, 10),
   durationMs: durationMs,
@@ -647,6 +649,7 @@ GenerationStats testGenerationStats({
   firstAnswerMs: firstAnswerMs,
   promptTokens: promptTokens,
   completionTokens: completionTokens,
+  estimatedPromptTokens: estimatedPromptTokens,
   outcome: outcome,
   server: const {'finish_reason': 'tool_calls'},
 );

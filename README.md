@@ -280,7 +280,7 @@ SpecterChat uses **Drift** (SQLite ORM) with a versioned migration strategy.
 ## Usage
 
 1. Start your LLM server (Ollama, LM Studio, etc.)
-2. In the right sidebar, set the **Base URL** (e.g. `http://localhost:1234/v1`)
+2. In the right sidebar, set the **Base URL**: Ollama's `http://localhost:11434/v1` is the default, LM Studio is `http://localhost:1234/v1`
 3. Click the refresh button to load available models and select one
 4. Optionally add MCP servers (name + URL) and connect to them
 5. Create a new conversation and start chatting

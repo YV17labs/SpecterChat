@@ -23,7 +23,7 @@ void main() {
 
   const settings = AppSettings(
     api: ApiSettings(
-      baseUrl: 'http://localhost:11434/v1',
+      baseUrl: 'http://studio.local:11434/v1',
       apiKey: 'sk-secret',
       selectedModel: 'qwen3.8:27b-mlx',
       contextLength: 131072,
@@ -306,7 +306,7 @@ void main() {
   test('current settings without the API key nor MCP headers', () async {
     final doc = await exported();
     final current = doc['currentSettings'] as Map<String, dynamic>;
-    expect(current['baseUrl'], 'http://localhost:11434/v1');
+    expect(current['baseUrl'], 'http://studio.local:11434/v1');
     expect(current['selectedModel'], 'qwen3.8:27b-mlx');
     expect((current['generation'] as Map)['topK'], 20);
     expect(current['mcpServers'], [

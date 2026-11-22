@@ -5,10 +5,14 @@ import 'image_settings.dart';
 part 'app_settings.freezed.dart';
 part 'app_settings.g.dart';
 
+/// Where a fresh install looks for a server: Ollama on this machine, at
+/// its OpenAI-compatible endpoint. Saved settings keep their own URL.
+const kDefaultBaseUrl = 'http://localhost:11434/v1';
+
 @freezed
 abstract class ApiSettings with _$ApiSettings {
   const factory ApiSettings({
-    @Default('http://localhost:1234/v1') String baseUrl,
+    @Default(kDefaultBaseUrl) String baseUrl,
     @Default('') String apiKey,
     @Default('') String selectedModel,
     @Default(32768) int contextLength,

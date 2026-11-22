@@ -20,7 +20,10 @@ void main() {
     expect(find.text('Editing settings for this conversation'), findsNothing);
 
     await tester.enterText(
-      find.widgetWithText(TextField, 'http://localhost:1234/v1'),
+      find.descendant(
+        of: find.widgetWithText(LabeledField, 'Base URL'),
+        matching: find.byType(TextField),
+      ),
       'http://example.test/v1',
     );
     expect(

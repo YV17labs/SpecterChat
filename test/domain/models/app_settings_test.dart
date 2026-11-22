@@ -7,7 +7,7 @@ void main() {
   group('ApiSettings', () {
     test('has sensible defaults', () {
       const settings = ApiSettings();
-      expect(settings.baseUrl, 'http://localhost:1234/v1');
+      expect(settings.baseUrl, 'http://localhost:11434/v1');
       expect(settings.apiKey, '');
       expect(settings.selectedModel, '');
     });

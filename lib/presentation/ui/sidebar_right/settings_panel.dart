@@ -143,10 +143,7 @@ class _SettingsPanelState extends ConsumerState<SettingsPanel> {
           label: 'Base URL',
           child: TextField(
             controller: _baseUrlController,
-            decoration: settingsInputDecoration(
-              context,
-              'http://localhost:1234/v1',
-            ),
+            decoration: settingsInputDecoration(context, kDefaultBaseUrl),
             onChanged: (value) => ref
                 .read(settingsProvider.notifier)
                 .updateApi(settings.api.copyWith(baseUrl: value)),

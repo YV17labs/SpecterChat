@@ -5,8 +5,9 @@ import '../../../domain/models/app_settings.dart';
 import '../widgets/settings_fields.dart';
 
 /// The "Photo Metadata" block of the settings panel: what "Save as…"
-/// writes into an image made from a photo. Global, like the connection —
-/// never a per-conversation override.
+/// writes into a picture — a photo the user attached or annotated, or an
+/// image a model made from one. Global, like the connection — never a
+/// per-conversation override.
 class PhotoMetadataSection extends StatelessWidget {
   final PhotoMetadataExport value;
   final ValueChanged<PhotoMetadataExport> onChanged;
@@ -30,9 +31,8 @@ class PhotoMetadataSection extends StatelessWidget {
           onChanged: (on) => onChanged(value.copyWith(keepOriginal: on)),
         ),
         Text(
-          'Saving an image made from a photo gives it everything the '
-          'photo’s file carried: camera, date, place, and any other '
-          'metadata.',
+          'Saving an image gives it everything the original photo’s file '
+          'carried: camera, date, place, and any other metadata.',
           style: context.specterStyles.caption,
         ),
         const SizedBox(height: 8),

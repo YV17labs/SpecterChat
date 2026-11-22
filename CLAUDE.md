@@ -484,9 +484,10 @@ schema bump: JSON column and the existing `attachments` table.
   `ImageExporter.save`: `IImageIo.saveImage` asks for a location first and
   only then calls back for the file (`prepare`), so a cancelled dialog
   loads and copies nothing. Two global switches, `AppSettings.photoMetadata`
-  (`PhotoMetadataExport`, right panel "Photo Metadata", shown with an
-  image model — what a text model makes holds no photo): keep the original
-  metadata and mark generated images as AI, both on by default (the latter
+  (`PhotoMetadataExport`, right panel "Photo Metadata", shown whenever the
+  model takes pictures — `acceptsImagesProvider` — since attached and
+  annotated photos are saved too): keep the original metadata and mark
+  generated images as AI, both on by default (the latter
   is `markGeneratedAsAi`; the first version's `markAiEdited: false` is
   ignored on load so the new default applies). The codec splices the
   blocks into a copy — JPEG APP1 / APP13 / COM, PNG `eXIf` / `iTXt` /
@@ -832,7 +833,8 @@ without a picture is a `StreamError`**, not an empty reply — an empty
 
 UI: `SettingsPanel` shows `ImageSettingsSection` instead of Generation /
 Context Length / System Prompt / MCP Servers for an image model (the
-server ignores all of those); API Connection and About stay. Controls:
+server ignores all of those); API Connection, Photo Metadata and About
+stay. Controls:
 Mode (Edit greyed when `capabilities.referenceEdit` is false, Chat when
 the model cannot answer in words — `ImageModelInfo.canChat`), Aspect
 ratio, Size (filtered by `maxSide`), Steps (the fixed count as text
@@ -884,8 +886,9 @@ no Ollama `/api/show`, no probing request.
   declared, else `true`): hiding what a model can do would lose it
   without a word; offering what it cannot do gets an error from its
   server. So a server that says nothing gets today's panel.
-- **Without vision**: no "Images Kept", no attach button. The composer
-  refuses pictures in `ComposerNotifier` alone, through
+- **Without vision**: no "Images Kept", no "Photo Metadata", no attach
+  button. The composer refuses pictures in `ComposerNotifier` alone,
+  through
   `acceptsImagesProvider`: `attach` (dialog, drop, paste, "Annotate &
   reuse") returns `ImagesNotRead` before the file is read — it takes the
   lazy `ImageFileSource` —, and `take` leaves a draft whose images were

@@ -183,7 +183,8 @@ abstract class McpResourceTemplate with _$McpResourceTemplate {
       _$McpResourceTemplateFromJson(json);
 }
 
-/// What "Save as…" writes into an image made from a photo. The user's
+/// What "Save as…" writes into a picture: a photo the user attached or
+/// annotated, or an image a model made from one. The user's
 /// choice, global. Keys of earlier versions (`camera`, `captureDate`,
 /// `location`, and `markAiEdited`, whose stored `false` was only the old
 /// default) are ignored on load.

@@ -184,6 +184,8 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Images Kept'), findsOneWidget);
+      // The photos attached to a model with vision are saved too.
+      expect(find.text('Photo Metadata'), findsOneWidget);
       expect(find.text('MCP Servers'), findsOneWidget);
 
       await tester.tap(switchOf('Reads images'));
@@ -193,6 +195,8 @@ void main() {
         const ModelTraits(vision: false),
       );
       expect(find.text('Images Kept'), findsNothing);
+      expect(find.text('About'), findsOneWidget); // the list is built down
+      expect(find.text('Photo Metadata'), findsNothing);
       expect(find.text('MCP Servers'), findsOneWidget);
 
       await tester.tap(switchOf('Calls tools'));
@@ -219,6 +223,8 @@ void main() {
       await _pumpPanel(tester, harness: harness);
       expect(find.text('Reported by the server.'), findsOneWidget);
       expect(find.text('Images Kept'), findsNothing);
+      expect(find.text('About'), findsOneWidget); // the list is built down
+      expect(find.text('Photo Metadata'), findsNothing);
       expect(find.text('MCP Servers'), findsOneWidget);
       for (final label in ['Reads images', 'Calls tools']) {
         expect(tester.widget<Switch>(switchOf(label)).onChanged, isNull);
@@ -238,11 +244,5 @@ void main() {
     expect(container.read(settingsProvider).api.imageHistoryLimit, 3);
     await tester.enterText(field, '');
     expect(container.read(settingsProvider).api.imageHistoryLimit, 0);
-  });
-
-  testWidgets('a text model gets no Photo Metadata', (tester) async {
-    await _pumpPanel(tester);
-    expect(find.text('About'), findsOneWidget);
-    expect(find.text('Photo Metadata'), findsNothing);
   });
 }

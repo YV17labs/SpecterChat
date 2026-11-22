@@ -32,10 +32,10 @@ import 'photo_metadata_section.dart';
 /// its capabilities, the sampling, context, system prompt and MCP
 /// sections — less Images Kept without vision and MCP without tools
 /// (`selectedModelTraitsProvider`); an image model
-/// (`selectedImageModelProvider`) gets the "Image" section and what
-/// "Save as…" writes into the pictures it makes instead — the image
-/// server ignores sampling parameters, system prompts and tools, so
-/// showing them would only mislead.
+/// (`selectedImageModelProvider`) gets the "Image" section instead — the
+/// image server ignores sampling parameters, system prompts and tools, so
+/// showing them would only mislead. Photo Metadata is shown for any model
+/// that takes pictures (`acceptsImagesProvider`).
 class SettingsPanel extends ConsumerStatefulWidget {
   const SettingsPanel({super.key});
 
@@ -151,11 +151,6 @@ class _SettingsPanelState extends ConsumerState<SettingsPanel> {
             value: image,
             onChanged: (s) => _updateImage(conversationId, s),
           ),
-          const Divider(height: 32),
-          PhotoMetadataSection(
-            value: settings.photoMetadata,
-            onChanged: ref.read(settingsProvider.notifier).updatePhotoMetadata,
-          ),
         ] else
           ..._textModelSections(
             context,
@@ -168,6 +163,16 @@ class _SettingsPanelState extends ConsumerState<SettingsPanel> {
             published: ref.watch(contextLengthPublishedProvider),
             traits: ref.watch(selectedModelTraitsProvider),
           ),
+
+        // What "Save as…" writes into a picture: one the user attached or
+        // annotated, or one a model made.
+        if (ref.watch(acceptsImagesProvider)) ...[
+          const Divider(height: 32),
+          PhotoMetadataSection(
+            value: settings.photoMetadata,
+            onChanged: ref.read(settingsProvider.notifier).updatePhotoMetadata,
+          ),
+        ],
 
         const Divider(height: 32),
 

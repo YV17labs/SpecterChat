@@ -254,7 +254,9 @@ final selectedModelTraitsProvider = Provider<EffectiveTraits>((ref) {
 });
 
 /// Whether a picture attached now has somewhere to go: an image model
-/// works from it, a text model reads it if it has vision.
+/// works from it, a text model reads it if it has vision. The composer
+/// refuses pictures without it, and the panel shows Photo Metadata only
+/// with it.
 final acceptsImagesProvider = Provider<bool>(
   (ref) =>
       ref.watch(selectedImageModelProvider) != null ||

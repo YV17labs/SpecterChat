@@ -7,6 +7,7 @@ import '../../domain/models/mcp_server_state.dart';
 import '../../domain/services/i_mcp_service.dart';
 import '../../infrastructure/mcp/mcp_service.dart';
 import 'effective_settings_provider.dart';
+import 'model_catalog_provider.dart';
 import 'settings_provider.dart';
 
 final _log = Logger('McpProvider');
@@ -107,10 +108,15 @@ class McpConnectionController extends Notifier<Map<String, McpServerState>> {
 }
 
 /// Servers enabled globally, enabled for the active conversation AND
-/// currently connected. Every per-conversation aggregator (tools,
-/// instructions, prompts, resources) and the tool executor read this one
-/// list, so "active server" means the same thing everywhere.
+/// currently connected — none for a model that calls no tools, which is
+/// then offered none and told of no server. Every per-conversation
+/// aggregator (tools, instructions, prompts, resources) and the tool
+/// executor read this one list, so "active server" means the same thing
+/// everywhere.
 final activeMcpServersProvider = Provider<List<ActiveMcpServer>>((ref) {
+  if (!ref.watch(selectedModelTraitsProvider.select((t) => t.tools))) {
+    return const [];
+  }
   final configs = ref.watch(settingsProvider.select((s) => s.mcpServers));
   final states = ref.watch(mcpServerStatesProvider);
   final enabledIds = ref.watch(

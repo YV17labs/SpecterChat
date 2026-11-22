@@ -212,6 +212,17 @@ class OpenAiCodec {
   /// pictures with `modalities: ["image", "text"]`. Until that request is
   /// written it stays the text LLM it is; calling it an image model
   /// would take all of that away and send it a Pictor body.
+  ///
+  /// What a text model reads and calls ([ModelTraits]) is read the same
+  /// way, from the entry alone:
+  /// - a `capabilities` list (mlx-serve: `vision`, `tool_use`) names
+  ///   everything the model does, so what it leaves out the model cannot
+  ///   do (`tools` is read like `tool_use`);
+  /// - `architecture.input_modalities` holding `"image"` and
+  ///   `supported_parameters` holding `"tools"` (OpenRouter).
+  ///
+  /// What no entry says (Ollama, LM Studio, vLLM, api.openai.com) stays
+  /// unknown, for the user to set.
   static ModelInfo parseModelInfo(Map<String, dynamic> entry) {
     final id = entry['id'];
     if (id is! String) throw const FormatException('model entry without id');
@@ -241,14 +252,36 @@ class OpenAiCodec {
         ),
       );
     }
-    if (_holds(entry['capabilities'], 'image')) {
+    final capabilities = entry['capabilities'];
+    if (_holds(capabilities, 'image')) {
       return ModelInfo(id: id, image: _imagesEndpointModel);
     }
-    return ModelInfo(id: id);
+    final architecture = entry['architecture'];
+    final inputs = architecture is Map
+        ? architecture['input_modalities']
+        : null;
+    return ModelInfo(
+      id: id,
+      traits: capabilities is List
+          ? ModelTraits(
+              vision: capabilities.contains('vision'),
+              tools:
+                  capabilities.contains('tool_use') ||
+                  capabilities.contains('tools'),
+            )
+          : ModelTraits(
+              vision: _listed(inputs, 'image'),
+              tools: _listed(entry['supported_parameters'], 'tools'),
+            ),
+    );
   }
 
   static bool _holds(Object? list, String value) =>
       list is List && list.contains(value);
+
+  /// Whether [list] holds [value]; `null` when there is no list to say.
+  static bool? _listed(Object? list, String value) =>
+      list is List ? list.contains(value) : null;
 
   /// An Images API model as mlx-serve documents the API: nothing is said
   /// per model, so everything the API takes is offered — instruction

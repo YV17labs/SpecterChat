@@ -649,6 +649,63 @@ void _imageModelTests() {
         'capabilities': ['chat', 'tool_use', 'streaming', 'vision'],
       });
       expect(m.isImage, isFalse);
+      expect(m.traits, const ModelTraits(vision: true, tools: true));
+    });
+
+    test('a capabilities list names all the model does', () {
+      expect(
+        OpenAiCodec.parseModelInfo(const {
+          'id': 'qwen3',
+          'capabilities': ['chat', 'streaming'],
+        }).traits,
+        const ModelTraits(vision: false, tools: false),
+      );
+      expect(
+        OpenAiCodec.parseModelInfo(const {
+          'id': 'other',
+          'capabilities': ['completion', 'tools'],
+        }).traits,
+        const ModelTraits(vision: false, tools: true),
+      );
+    });
+
+    // OpenRouter's convention.
+    test('input modalities and supported parameters say it too', () {
+      expect(
+        OpenAiCodec.parseModelInfo(const {
+          'id': 'google/gemma-3-27b-it',
+          'architecture': {
+            'input_modalities': ['text', 'image'],
+            'output_modalities': ['text'],
+          },
+          'supported_parameters': ['max_tokens', 'temperature'],
+        }).traits,
+        const ModelTraits(vision: true, tools: false),
+      );
+      expect(
+        OpenAiCodec.parseModelInfo(const {
+          'id': 'deepseek/deepseek-chat',
+          'architecture': {
+            'input_modalities': ['text'],
+          },
+          'supported_parameters': ['tools', 'tool_choice'],
+        }).traits,
+        const ModelTraits(vision: false, tools: true),
+      );
+    });
+
+    // Ollama, LM Studio, vLLM and api.openai.com list ids and nothing
+    // else: what the model reads and calls is the user's to say.
+    test('a plain OpenAI entry says nothing of either', () {
+      expect(
+        OpenAiCodec.parseModelInfo(const {
+          'id': 'qwen3.8:27b',
+          'object': 'model',
+          'created': 1795268280,
+          'owned_by': 'library',
+        }).traits,
+        const ModelTraits(),
+      );
     });
 
     // OpenRouter's convention. A chat LLM that can also draw keeps its

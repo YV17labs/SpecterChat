@@ -4,12 +4,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:specterchat/application/images/pending_image.dart';
 import 'package:specterchat/domain/models/annotation.dart';
+import 'package:specterchat/domain/models/app_settings.dart';
 import 'package:specterchat/domain/models/message.dart';
+import 'package:specterchat/domain/models/model_info.dart';
 import 'package:specterchat/domain/models/photo_metadata.dart';
 import 'package:specterchat/domain/services/i_llm_service.dart';
 import 'package:specterchat/presentation/providers/composer_provider.dart';
 import 'package:specterchat/presentation/providers/conversation_provider.dart';
 import 'package:specterchat/presentation/providers/image_reuse_provider.dart';
+import 'package:specterchat/presentation/providers/settings_provider.dart';
 import 'package:specterchat/presentation/ui/chat/annotation/annotation_editor.dart';
 import 'package:specterchat/presentation/ui/chat/chat_view.dart';
 import 'package:specterchat/presentation/ui/chat/pending_image_strip.dart';
@@ -32,6 +35,37 @@ Future<(TestHarness, ProviderContainer, String)> _pump(
   await tester.pumpAndSettle();
   return (harness, container, id);
 }
+
+/// The clipboard holds [text] (no text when `null`) for the rest of the
+/// test.
+void _clipboardText(WidgetTester tester, String? text) {
+  tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+    SystemChannels.platform,
+    (call) async => call.method == 'Clipboard.getData' && text != null
+        ? {'text': text}
+        : null,
+  );
+  addTearDown(
+    () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      null,
+    ),
+  );
+}
+
+/// The user says the selected model, `qwen`, reads no images.
+Future<void> _withoutVision(
+  WidgetTester tester,
+  ProviderContainer container,
+) async {
+  container.read(settingsProvider.notifier)
+    ..updateApi(const ApiSettings(selectedModel: 'qwen'))
+    ..declareModelTraits('qwen', const ModelTraits(vision: false));
+  await tester.pumpAndSettle();
+}
+
+const _noVision =
+    'The selected model does not read images (Capabilities, right panel)';
 
 Future<void> _pressPaste(WidgetTester tester) async {
   await tester.tap(find.byType(TextField));
@@ -72,17 +106,7 @@ void main() {
     expect(container.read(composerProvider(id)).single.name, 'Pasted image');
 
     harness.imageIo.clipboardImage = null;
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      SystemChannels.platform,
-      (call) async =>
-          call.method == 'Clipboard.getData' ? {'text': 'pasted!'} : null,
-    );
-    addTearDown(
-      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        SystemChannels.platform,
-        null,
-      ),
-    );
+    _clipboardText(tester, 'pasted!');
     await _pressPaste(tester);
     expect(
       tester.widget<TextField>(find.byType(TextField)).controller!.text,
@@ -330,5 +354,54 @@ void main() {
     await tester.pump();
     expect(container.read(composerProvider(id)), isEmpty);
     expect(find.byType(Image), findsNothing);
+  });
+
+  group('a model that reads no images', () {
+    testWidgets('has no attach button and refuses a pasted image', (
+      tester,
+    ) async {
+      final (harness, container, id) = await _pump(tester);
+      await _withoutVision(tester, container);
+      expect(find.byTooltip('Attach image'), findsNothing);
+
+      harness.imageIo.clipboardImage = fakePngBytes();
+      _clipboardText(tester, null);
+      await _pressPaste(tester);
+      expect(container.read(composerProvider(id)), isEmpty);
+      expect(find.text(_noVision), findsOneWidget);
+    });
+
+    testWidgets('pastes the text of a clipboard that also holds an image', (
+      tester,
+    ) async {
+      final (harness, container, id) = await _pump(tester);
+      await _withoutVision(tester, container);
+      harness.imageIo.clipboardImage = fakePngBytes();
+      _clipboardText(tester, 'pasted!');
+      await _pressPaste(tester);
+      expect(container.read(composerProvider(id)), isEmpty);
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        'pasted!',
+      );
+      expect(find.text(_noVision), findsNothing);
+    });
+
+    testWidgets('keeps images attached before the switch out of a send', (
+      tester,
+    ) async {
+      final (harness, container, id) = await _pump(tester);
+      harness.imageIo.clipboardImage = fakePngBytes();
+      await _pressPaste(tester);
+      expect(container.read(composerProvider(id)), hasLength(1));
+
+      await _withoutVision(tester, container);
+      await tester.enterText(find.byType(TextField), 'what is it?');
+      await tester.tap(find.byTooltip('Send (Enter)'));
+      await tester.pumpAndSettle();
+      expect(harness.messages.rows, isEmpty);
+      expect(container.read(composerProvider(id)), hasLength(1));
+      expect(find.text(_noVision), findsOneWidget);
+    });
   });
 }

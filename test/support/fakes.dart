@@ -276,8 +276,17 @@ class InMemoryModelCatalogStore implements IModelCatalogStore {
   Map<String, ImageModelInfo> stored;
   int saves = 0;
   ContextLengthsByServer storedContextLengths = const {};
+  Map<String, ModelTraits> storedTraits = const {};
 
   InMemoryModelCatalogStore([this.stored = const {}]);
+
+  @override
+  Future<Map<String, ModelTraits>> loadTraits() async => storedTraits;
+
+  @override
+  Future<void> saveTraits(Map<String, ModelTraits> traits) async {
+    storedTraits = traits;
+  }
 
   @override
   Future<Map<String, ImageModelInfo>> load() async => stored;

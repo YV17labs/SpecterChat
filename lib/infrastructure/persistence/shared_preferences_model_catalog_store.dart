@@ -15,6 +15,7 @@ final _log = Logger('ModelCatalogStore');
 class SharedPreferencesModelCatalogStore implements IModelCatalogStore {
   static const _key = 'model_catalog.image_models';
   static const _contextLengthsKey = 'model_catalog.context_lengths';
+  static const _traitsKey = 'model_catalog.traits';
 
   const SharedPreferencesModelCatalogStore();
 
@@ -33,6 +34,22 @@ class SharedPreferencesModelCatalogStore implements IModelCatalogStore {
       jsonEncode({
         for (final e in imageModels.entries) e.key: e.value.toJson(),
       }),
+    );
+  }
+
+  @override
+  Future<Map<String, ModelTraits>> loadTraits() => _read(
+    _traitsKey,
+    'model traits',
+    (value) => ModelTraits.fromJson(value as Map<String, dynamic>),
+  );
+
+  @override
+  Future<void> saveTraits(Map<String, ModelTraits> traits) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      _traitsKey,
+      jsonEncode({for (final e in traits.entries) e.key: e.value.toJson()}),
     );
   }
 

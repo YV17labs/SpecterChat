@@ -211,17 +211,17 @@ class _ImageSettingsSectionState extends State<ImageSettingsSection> {
             onChanged: (n) => _update((s) => s.copyWith(steps: n.round())),
           )
         else ...[
-          _OptionalNumberField<int>(
+          OptionalNumberField<int>(
             label: _withRecommended('Steps', recommended.steps),
             hint: 'server default',
             value: v.steps,
-            parse: _positiveInt,
+            parse: positiveInt,
             onChanged: (n) => _update((s) => s.copyWith(steps: n)),
           ),
           const SizedBox(height: 8),
         ],
 
-        _OptionalNumberField<int>(
+        OptionalNumberField<int>(
           label: 'Seed',
           hint: 'random',
           value: v.seed,
@@ -253,7 +253,7 @@ class _ImageSettingsSectionState extends State<ImageSettingsSection> {
             onChanged: (g) => _update((s) => s.copyWith(guidance: g)),
           )
         else ...[
-          _OptionalNumberField<double>(
+          OptionalNumberField<double>(
             label: _withRecommended(
               'Guidance',
               recommended.guidance?.toStringAsFixed(1),
@@ -317,11 +317,6 @@ class _ImageSettingsSectionState extends State<ImageSettingsSection> {
   // it — rather than this panel's to guess (a distilled model wants a
   // guidance of 0, which a "1 to 10" check would silently never send).
 
-  static int? _positiveInt(String text) => switch (int.tryParse(text)) {
-    final n? when n >= 1 => n,
-    _ => null,
-  };
-
   /// A decimal point or a decimal comma: the numeric keypad of half the
   /// world's keyboards types the latter.
   static double? _guidance(String text) =>
@@ -329,108 +324,4 @@ class _ImageSettingsSectionState extends State<ImageSettingsSection> {
         final g? when g >= 0 && g.isFinite => g,
         _ => null,
       };
-}
-
-/// A number that may be left unset: empty, nothing is sent and [hint]
-/// says what happens then ("server default", "random").
-///
-/// Text that does not [parse] sets nothing, and says so: the field turns
-/// to its error state while it holds such text, and goes back to the
-/// value actually set when it is left — so what it shows at rest is
-/// always what is sent. Owns its controller, refilled when the value
-/// comes from elsewhere (a conversation switch, Reset, a button in
-/// [suffixIcon]) and never while the text already says it.
-class _OptionalNumberField<T extends num> extends StatefulWidget {
-  final String label;
-  final String hint;
-  final T? value;
-
-  /// The number [text] (trimmed, not empty) stands for, `null` when it
-  /// is not one this field takes.
-  final T? Function(String text) parse;
-  final ValueChanged<T?> onChanged;
-  final Widget? suffixIcon;
-
-  const _OptionalNumberField({
-    required this.label,
-    required this.hint,
-    required this.value,
-    required this.parse,
-    required this.onChanged,
-    this.suffixIcon,
-    super.key,
-  });
-
-  @override
-  State<_OptionalNumberField<T>> createState() =>
-      _OptionalNumberFieldState<T>();
-}
-
-class _OptionalNumberFieldState<T extends num>
-    extends State<_OptionalNumberField<T>> {
-  late final TextEditingController _controller = TextEditingController(
-    text: _valueText,
-  );
-  late final FocusNode _focus = FocusNode()..addListener(_onFocusChange);
-
-  String get _valueText => widget.value?.toString() ?? '';
-
-  /// What the text stands for: unset when empty, else what it parses to.
-  ({bool valid, T? value}) get _typed {
-    final text = _controller.text.trim();
-    if (text.isEmpty) return (valid: true, value: null);
-    final value = widget.parse(text);
-    return (valid: value != null, value: value);
-  }
-
-  /// Whether the text says the value — text that does not parse says
-  /// nothing, whatever the value is.
-  bool get _inStep {
-    final typed = _typed;
-    return typed.valid && typed.value == widget.value;
-  }
-
-  void _showValue() {
-    if (!_inStep) _controller.text = _valueText;
-  }
-
-  void _onFocusChange() {
-    if (mounted && !_focus.hasFocus) setState(_showValue);
-  }
-
-  @override
-  void didUpdateWidget(covariant _OptionalNumberField<T> old) {
-    super.didUpdateWidget(old);
-    // While the user types, the text leads: only a value that changed
-    // under it replaces it.
-    if (!_focus.hasFocus || widget.value != old.value) _showValue();
-  }
-
-  @override
-  void dispose() {
-    _focus.dispose();
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => LabeledField(
-    label: widget.label,
-    child: TextField(
-      controller: _controller,
-      focusNode: _focus,
-      keyboardType: TextInputType.numberWithOptions(decimal: T == double),
-      style: const TextStyle(fontSize: 13),
-      decoration: settingsInputDecoration(context, widget.hint).copyWith(
-        suffixIcon: widget.suffixIcon,
-        errorText: _typed.valid ? null : 'Not a value this takes: not sent',
-      ),
-      onChanged: (_) {
-        final typed = _typed;
-        if (typed.valid) widget.onChanged(typed.value);
-        // The error state follows the text, valid or not.
-        setState(() {});
-      },
-    ),
-  );
 }

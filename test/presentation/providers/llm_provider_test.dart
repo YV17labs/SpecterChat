@@ -50,6 +50,21 @@ void main() {
     expect(container.read(contextBudgetProvider).contextLength, 65536);
   });
 
+  test('the budget sends every image, the last few, or none', () async {
+    final settings = container.read(settingsProvider.notifier);
+    settings.updateApi(const ApiSettings(selectedModel: 'qwen'));
+    expect(container.read(contextBudgetProvider).imageLimit, isNull);
+
+    settings.updateApi(
+      const ApiSettings(selectedModel: 'qwen', imageHistoryLimit: 3),
+    );
+    expect(container.read(contextBudgetProvider).imageLimit, 3);
+
+    // A model without vision is sent none, whatever is kept.
+    settings.declareModelTraits('qwen', const ModelTraits(vision: false));
+    expect(container.read(contextBudgetProvider).imageLimit, 0);
+  });
+
   test('an image model yields the effective image options', () async {
     catalog.stored = const {'img': ImageModelInfo()};
     container.read(modelCatalogProvider);

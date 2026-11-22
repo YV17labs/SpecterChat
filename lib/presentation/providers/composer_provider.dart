@@ -1,12 +1,12 @@
-import 'dart:typed_data';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../application/images/drawing_session.dart' show AnnotationResult;
 import '../../application/images/pending_image.dart';
 import '../../core/id_gen.dart';
 import '../../domain/models/message.dart' show DescribedImage;
+import '../../domain/services/i_image_io.dart' show ImageFileSource;
 import 'image_providers.dart';
+import 'model_catalog_provider.dart';
 
 /// Outcome of [ComposerNotifier.attach]. The widget turns refusals into
 /// messages; the notifier stays free of UI strings.
@@ -27,6 +27,11 @@ class NoRoomForImage extends AttachResult {
 /// The bytes are not a supported image.
 class UnsupportedImage extends AttachResult {
   const UnsupportedImage();
+}
+
+/// The selected model takes no picture (`acceptsImagesProvider`).
+class ImagesNotRead extends AttachResult {
+  const ImagesNotRead();
 }
 
 /// The images attached to the message being composed for one conversation.
@@ -62,17 +67,20 @@ class ComposerNotifier extends Notifier<List<PendingImage>> {
     return null;
   }
 
-  /// Validate, downscale and queue [bytes] under [name]. The photo's
-  /// metadata is read from [bytes] before the normaliser may re-encode it
-  /// away — unless they are those of [reused], an image of the
-  /// conversation: what its block knows comes along instead (its stored
-  /// bytes are not the photo's file).
+  /// Validate, downscale and queue the image [source] holds — read only
+  /// once the message can take it, so a refused one costs nothing. The
+  /// photo's metadata is read from its bytes before the normaliser may
+  /// re-encode it away — unless they are those of [reused], an image of
+  /// the conversation: what its block knows comes along instead (its
+  /// stored bytes are not the photo's file).
   Future<AttachResult> attach(
-    Uint8List bytes, {
-    required String name,
+    ImageFileSource source, {
     DescribedImage? reused,
   }) async {
+    if (!ref.read(acceptsImagesProvider)) return const ImagesNotRead();
     if (freeSlots <= 0) return const NoRoomForImage();
+    final bytes = await source.read();
+    if (!ref.mounted) return const NoRoomForImage();
     final metadata = reused == null
         ? ref.read(photoMetadataCodecProvider).read(bytes)
         : reused.metadata;
@@ -86,7 +94,7 @@ class ComposerNotifier extends Notifier<List<PendingImage>> {
       ...state,
       PendingImage(
         id: id,
-        name: name,
+        name: source.name,
         image: DescribedImage(
           bytes: prepared.bytes,
           mimeType: prepared.mimeType,
@@ -109,8 +117,11 @@ class ComposerNotifier extends Notifier<List<PendingImage>> {
     for (final i in state) i.id == id ? i.withAnnotation(result) : i,
   ];
 
-  /// Empties the composer and hands back what it held, for sending.
-  List<PendingImage> take() {
+  /// Empties the composer and hands back what it held, for sending — or
+  /// `null`, the draft kept, when it holds images and the selected model
+  /// takes none (they were attached before the model was changed).
+  List<PendingImage>? take() {
+    if (state.isNotEmpty && !ref.read(acceptsImagesProvider)) return null;
     final images = state;
     state = const [];
     return images;

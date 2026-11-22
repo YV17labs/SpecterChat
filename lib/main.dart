@@ -9,6 +9,7 @@ import 'package:window_manager/window_manager.dart';
 import 'core/app_info.dart';
 import 'core/logging.dart';
 import 'core/theme.dart';
+import 'presentation/providers/settings_provider.dart';
 import 'presentation/ui/app_shell.dart';
 
 final _log = Logger('Main');
@@ -43,11 +44,16 @@ void main() async {
 
   // AppInfo must be resolved before runApp: the User-Agent header, MCP
   // clientInfo and About section all read it synchronously. So are the
-  // date formats of every locale (photo metadata tooltips).
+  // date formats of every locale (photo metadata tooltips), and the
+  // stored settings: built on the defaults first, the panel's fields
+  // would show them and the first model list be asked of the default
+  // server.
+  final container = ProviderContainer();
   await Future.wait([
     AppInfo.init(),
     windowManager.ensureInitialized(),
     initializeDateFormatting(),
+    container.read(settingsProvider.notifier).loaded,
   ]);
 
   const windowOptions = WindowOptions(
@@ -63,7 +69,9 @@ void main() async {
     await windowManager.focus();
   });
 
-  runApp(const ProviderScope(child: SpecterApp()));
+  runApp(
+    UncontrolledProviderScope(container: container, child: const SpecterApp()),
+  );
 }
 
 class SpecterApp extends StatelessWidget {

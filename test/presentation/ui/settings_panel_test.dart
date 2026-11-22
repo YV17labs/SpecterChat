@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:specterchat/domain/models/app_settings.dart';
 import 'package:specterchat/domain/models/context_length.dart';
+import 'package:specterchat/domain/models/model_info.dart';
 import 'package:specterchat/presentation/providers/conversation_provider.dart';
 import 'package:specterchat/presentation/providers/settings_provider.dart';
 import 'package:specterchat/presentation/ui/sidebar_right/settings_panel.dart';
@@ -10,24 +11,39 @@ import 'package:specterchat/presentation/ui/widgets/settings_fields.dart';
 
 import '../../support/pump_app.dart';
 
+/// The panel, on a surface tall enough for its whole (lazy) list.
+Future<ProviderContainer> _pumpPanel(
+  WidgetTester tester, {
+  TestHarness? harness,
+}) async {
+  final container = await pumpApp(
+    tester,
+    const SizedBox(width: 320, child: SettingsPanel()),
+    harness: harness,
+    size: const Size(1400, 2400),
+  );
+  await tester.pumpAndSettle();
+  return container;
+}
+
+/// A harness whose stored settings select `qwen`.
+TestHarness _qwen() => TestHarness()
+  ..settingsStore.stored = const AppSettings(
+    api: ApiSettings(selectedModel: 'qwen'),
+  );
+
+/// The text field under [label].
+Finder _fieldOf(String label) => find.descendant(
+  of: find.widgetWithText(LabeledField, label),
+  matching: find.byType(TextField),
+);
+
 void main() {
   testWidgets('global mode: edits write to app settings', (tester) async {
-    final harness = TestHarness();
-    final container = await pumpApp(
-      tester,
-      const SizedBox(width: 320, child: SettingsPanel()),
-      harness: harness,
-    );
-    await tester.pumpAndSettle();
+    final container = await _pumpPanel(tester);
     expect(find.text('Editing settings for this conversation'), findsNothing);
 
-    await tester.enterText(
-      find.descendant(
-        of: find.widgetWithText(LabeledField, 'Base URL'),
-        matching: find.byType(TextField),
-      ),
-      'http://example.test/v1',
-    );
+    await tester.enterText(_fieldOf('Base URL'), 'http://example.test/v1');
     expect(
       container.read(settingsProvider).api.baseUrl,
       'http://example.test/v1',
@@ -50,11 +66,7 @@ void main() {
     tester,
   ) async {
     final harness = TestHarness();
-    final container = await pumpApp(
-      tester,
-      const SizedBox(width: 320, child: SettingsPanel()),
-      harness: harness,
-    );
+    final container = await _pumpPanel(tester, harness: harness);
     final id = await harness.conversations.createConversation();
     container.read(conversationControllerProvider.notifier).select(id);
     await tester.pumpAndSettle();
@@ -79,56 +91,36 @@ void main() {
     expect(container.read(settingsProvider).defaultSystemPrompt, isEmpty);
   });
 
-  testWidgets('photo metadata: both on by default, global', (tester) async {
-    final harness = TestHarness();
-    final container = await pumpApp(
-      tester,
-      const SizedBox(width: 320, child: SettingsPanel()),
-      harness: harness,
-    );
-    final id = await harness.conversations.createConversation();
-    container.read(conversationControllerProvider.notifier).select(id);
-    await tester.pumpAndSettle();
+  testWidgets('stored settings fill the fields once loaded', (tester) async {
+    final harness = TestHarness()
+      ..settingsStore.stored = const AppSettings(
+        defaultSystemPrompt: 'Stored prompt',
+        generation: GenerationSettings(maxTokens: 2048),
+        api: ApiSettings(imageHistoryLimit: 5),
+      );
+    await _pumpPanel(tester, harness: harness);
+    expect(find.widgetWithText(TextField, 'Stored prompt'), findsOneWidget);
+    expect(find.widgetWithText(TextField, '2048'), findsOneWidget);
+    expect(find.widgetWithText(TextField, '5'), findsOneWidget);
+  });
 
-    Finder switchOf(String label) => find.descendant(
-      of: find.widgetWithText(SwitchRow, label),
-      matching: find.byType(Switch),
+  testWidgets("a fresh install's first edit stays in its field", (
+    tester,
+  ) async {
+    final container = await _pumpPanel(tester);
+    await tester.enterText(
+      find.widgetWithText(TextField, 'You are a helpful assistant...'),
+      'Be terse',
     );
-    await tester.scrollUntilVisible(
-      switchOf('Mark generated images as AI'),
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.ensureVisible(switchOf('Keep the original metadata'));
-    await tester.pumpAndSettle();
-    expect(
-      tester.widget<Switch>(switchOf('Keep the original metadata')).value,
-      isTrue,
-    );
-    expect(
-      tester.widget<Switch>(switchOf('Mark generated images as AI')).value,
-      isTrue,
-    );
-
-    await tester.tap(switchOf('Keep the original metadata'));
     await tester.pump();
-    // Global even with a conversation selected: no override is involved.
-    expect(
-      container.read(settingsProvider).photoMetadata,
-      const PhotoMetadataExport(keepOriginal: false),
-    );
-    await tester.pump(const Duration(seconds: 1)); // debounced save
-    expect(
-      (await harness.settingsStore.load())?.photoMetadata.keepOriginal,
-      isFalse,
-    );
+    expect(container.read(settingsProvider).defaultSystemPrompt, 'Be terse');
+    expect(find.widgetWithText(TextField, 'Be terse'), findsOneWidget);
   });
 
   testWidgets('Generation offers the OpenAI API sampling fields only', (
     tester,
   ) async {
-    await pumpApp(tester, const SizedBox(width: 320, child: SettingsPanel()));
-    await tester.pumpAndSettle();
+    await _pumpPanel(tester);
     for (final label in ['Top-K', 'Min-P', 'Repeat Penalty']) {
       expect(find.text(label), findsNothing, reason: label);
     }
@@ -136,28 +128,12 @@ void main() {
   });
 
   group('Context Length', () {
-    Finder field() => find.descendant(
-      of: find.widgetWithText(LabeledField, 'Context Length'),
-      matching: find.byType(TextField),
-    );
+    Finder field() => _fieldOf('Context Length');
 
     Future<ProviderContainer> pumpPanel(
       WidgetTester tester,
       ServerContextLength server,
-    ) async {
-      final harness = TestHarness()
-        ..settingsStore.stored = const AppSettings(
-          api: ApiSettings(selectedModel: 'qwen'),
-        )
-        ..llm.serverContextLength = server;
-      final container = await pumpApp(
-        tester,
-        const SizedBox(width: 320, child: SettingsPanel()),
-        harness: harness,
-      );
-      await tester.pumpAndSettle();
-      return container;
-    }
+    ) => _pumpPanel(tester, harness: _qwen()..llm.serverContextLength = server);
 
     testWidgets('the window the server reports, not editable', (tester) async {
       await pumpPanel(tester, (published: true, tokens: 65536));
@@ -190,5 +166,83 @@ void main() {
       await tester.enterText(field(), '8192');
       expect(container.read(settingsProvider).api.contextLength, 8192);
     });
+  });
+
+  group('Capabilities', () {
+    Finder switchOf(String label) => find.descendant(
+      of: find.widgetWithText(SwitchRow, label),
+      matching: find.byType(Switch),
+    );
+
+    testWidgets('unknown: all offered until the user says otherwise', (
+      tester,
+    ) async {
+      final harness = _qwen()..llm.models = const [ModelInfo(id: 'qwen')];
+      final container = await _pumpPanel(tester, harness: harness);
+      expect(
+        find.text('Not reported by the server: say what the model does.'),
+        findsOneWidget,
+      );
+      expect(find.text('Images Kept'), findsOneWidget);
+      expect(find.text('MCP Servers'), findsOneWidget);
+
+      await tester.tap(switchOf('Reads images'));
+      await tester.pumpAndSettle();
+      expect(
+        container.read(settingsProvider).api.modelTraits['qwen'],
+        const ModelTraits(vision: false),
+      );
+      expect(find.text('Images Kept'), findsNothing);
+      expect(find.text('MCP Servers'), findsOneWidget);
+
+      await tester.tap(switchOf('Calls tools'));
+      await tester.pumpAndSettle();
+      expect(find.text('MCP Servers'), findsNothing);
+
+      await tester.pump(const Duration(seconds: 1)); // debounced save
+      expect(
+        (await harness.settingsStore.load())?.api.modelTraits['qwen'],
+        const ModelTraits(vision: false, tools: false),
+      );
+    });
+
+    testWidgets('reported: shown as the server says, not editable', (
+      tester,
+    ) async {
+      final harness = _qwen()
+        ..llm.models = const [
+          ModelInfo(
+            id: 'qwen',
+            traits: ModelTraits(vision: false, tools: true),
+          ),
+        ];
+      await _pumpPanel(tester, harness: harness);
+      expect(find.text('Reported by the server.'), findsOneWidget);
+      expect(find.text('Images Kept'), findsNothing);
+      expect(find.text('MCP Servers'), findsOneWidget);
+      for (final label in ['Reads images', 'Calls tools']) {
+        expect(tester.widget<Switch>(switchOf(label)).onChanged, isNull);
+      }
+    });
+  });
+
+  testWidgets('Images Kept reads "All" when every image travels', (
+    tester,
+  ) async {
+    final container = await _pumpPanel(tester);
+    final field = _fieldOf('Images Kept');
+    expect(tester.widget<TextField>(field).controller!.text, isEmpty);
+    expect(find.widgetWithText(TextField, 'All'), findsOneWidget);
+
+    await tester.enterText(field, '3');
+    expect(container.read(settingsProvider).api.imageHistoryLimit, 3);
+    await tester.enterText(field, '');
+    expect(container.read(settingsProvider).api.imageHistoryLimit, 0);
+  });
+
+  testWidgets('a text model gets no Photo Metadata', (tester) async {
+    await _pumpPanel(tester);
+    expect(find.text('About'), findsOneWidget);
+    expect(find.text('Photo Metadata'), findsNothing);
   });
 }

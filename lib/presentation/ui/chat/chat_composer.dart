@@ -17,6 +17,7 @@ import '../../providers/chat_input_provider.dart';
 import '../../providers/composer_provider.dart';
 import '../../providers/image_providers.dart';
 import '../../providers/image_reuse_provider.dart';
+import '../../providers/model_catalog_provider.dart';
 import 'annotation/annotation_editor.dart';
 import 'chat_input_area.dart';
 
@@ -93,6 +94,10 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
   void _send() {
     final text = _inputController.text.trim();
     final images = _composer.take();
+    if (images == null) {
+      _notifyImagesNotRead();
+      return;
+    }
     if (text.isEmpty && images.isEmpty) return;
     _inputController.clear();
     widget.onSent();
@@ -124,14 +129,13 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
 
   // --- Images ----------------------------------------------------------
 
-  /// Queue [bytes], telling the user when the composer refused them.
-  /// Returns the new pending image's id, or `null`.
+  /// Queue the image [source] holds, telling the user when the composer
+  /// refused it. Returns the new pending image's id, or `null`.
   Future<String?> _attach(
-    Uint8List bytes, {
-    required String name,
+    ImageFileSource source, {
     DescribedImage? reused,
   }) async {
-    final result = await _composer.attach(bytes, name: name, reused: reused);
+    final result = await _composer.attach(source, reused: reused);
     if (!mounted) return null;
     switch (result) {
       case Attached(:final id):
@@ -140,12 +144,18 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
       case NoRoomForImage():
         _notify('At most $kMaxPendingImages images per message');
       case UnsupportedImage():
-        _notifyUnsupported(name);
+        _notifyUnsupported(source.name);
+      case ImagesNotRead():
+        _notifyImagesNotRead();
     }
     return null;
   }
 
   void _notifyUnsupported(String name) => _notify('Not an image: $name');
+
+  void _notifyImagesNotRead() => _notify(
+    'The selected model does not read images (Capabilities, right panel)',
+  );
 
   /// Attach every file in [files]. Used by the attach dialog and by the
   /// drop zone in `ChatView`. The extension check is only a guard against
@@ -159,7 +169,7 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
         continue;
       }
       try {
-        await _attach(await file.read(), name: file.name);
+        await _attach(file);
       } catch (e) {
         _log.warning('Failed to read ${file.name}', e);
         _notify('Could not read ${file.name}');
@@ -176,22 +186,35 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
 
   /// Cmd/Ctrl+V: an image on the clipboard is attached; otherwise the
   /// text is inserted at the caret (the key event was consumed, so the
-  /// field's own paste no longer runs).
+  /// field's own paste no longer runs). For a model that takes no
+  /// picture the text comes first: the image — the clipboard converts it
+  /// to be read — is read only when there is no text, for the composer to
+  /// say why it is refused.
   Future<void> _pasteFromClipboard() async {
+    final acceptsImages = ref.read(acceptsImagesProvider);
+    if (acceptsImages && await _pasteImage()) return;
+    final text = (await Clipboard.getData(Clipboard.kTextPlain))?.text;
+    if (!mounted) return;
+    if (text != null && text.isNotEmpty) {
+      _insertAtCaret(text);
+    } else if (!acceptsImages) {
+      await _pasteImage();
+    }
+  }
+
+  /// Hands the clipboard's image to the composer; `false` when there is
+  /// none.
+  Future<bool> _pasteImage() async {
     Uint8List? image;
     try {
       image = await ref.read(imageIoProvider).readClipboardImage();
     } catch (e) {
       _log.fine('Clipboard image read failed', e);
     }
-    if (!mounted) return;
-    if (image != null) {
-      await _attach(image, name: 'Pasted image');
-      return;
-    }
-    final text = (await Clipboard.getData(Clipboard.kTextPlain))?.text;
-    if (!mounted || text == null || text.isEmpty) return;
-    _insertAtCaret(text);
+    if (!mounted || image == null) return false;
+    final bytes = image;
+    await _attach((name: 'Pasted image', read: () async => bytes));
+    return true;
   }
 
   /// Opens the annotation editor on a pending image and stores the result
@@ -222,7 +245,10 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
   /// "Annotate & reuse" on an image in the conversation: attach a copy and
   /// open the editor on it.
   Future<void> _reuseImage(DescribedImage image) async {
-    final id = await _attach(image.bytes, name: 'Reused image', reused: image);
+    final id = await _attach((
+      name: 'Reused image',
+      read: () async => image.bytes,
+    ), reused: image);
     if (!mounted || id == null) return;
     await _editImage(id);
   }
@@ -256,7 +282,9 @@ class ChatComposerState extends ConsumerState<ChatComposer> {
       pendingImages: pendingImages,
       onSend: _send,
       onStop: () => widget.session.stop().ignore(),
-      onAttach: () => unawaited(_pickImages()),
+      onAttach: ref.watch(acceptsImagesProvider)
+          ? () => unawaited(_pickImages())
+          : null,
       onRemoveImage: _composer.remove,
       onEditImage: (id) => unawaited(_editImage(id)),
       onPaste: () => unawaited(_pasteFromClipboard()),

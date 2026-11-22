@@ -282,10 +282,11 @@ SpecterChat uses **Drift** (SQLite ORM) with a versioned migration strategy.
 1. Start your LLM server (Ollama, LM Studio, etc.)
 2. In the right sidebar, set the **Base URL**: Ollama's `http://localhost:11434/v1` is the default, LM Studio is `http://localhost:1234/v1`
 3. Click the refresh button to load available models and select one
-4. **Context Length** is the window your server runs the model with, which every count is made against. Ollama reports it once the model is loaded, and the panel shows it read-only: change it in Ollama's settings. For a server that does not report it, enter it yourself
-5. Optionally add MCP servers (name + URL) and connect to them
-6. Create a new conversation and start chatting
-7. To generate or edit images, point the Base URL at an image server such as [Pictor](https://github.com/YV17labs/Pictor) and select an image model — the sidebar switches to the **Image** panel, and the attach button, drag-and-drop and paste all accept a reference picture
+4. **Capabilities** says whether the model reads images (**Vision**) and calls tools (**Tools**). A server that publishes it in its model list (mlx-serve, OpenRouter) sets it; for one that does not (Ollama, LM Studio), select what the model does. Without Vision, no image is attached or sent to it; without Tools, no MCP tool is offered
+5. **Context Length** is the window your server runs the model with, which every count is made against. Ollama reports it once the model is loaded, and the panel shows it read-only: change it in Ollama's settings. For a server that does not report it, enter it yourself
+6. Optionally add MCP servers (name + URL) and connect to them
+7. Create a new conversation and start chatting
+8. To generate or edit images, point the Base URL at an image server such as [Pictor](https://github.com/YV17labs/Pictor) and select an image model — the sidebar switches to the **Image** panel (with **Photo Metadata**, what "Save as…" writes into the pictures it makes), and the attach button, drag-and-drop and paste all accept a reference picture
 
 ## Acknowledgments
 

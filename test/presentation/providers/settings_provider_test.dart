@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:specterchat/domain/models/app_settings.dart';
+import 'package:specterchat/domain/models/model_info.dart';
 import 'package:specterchat/presentation/providers/settings_provider.dart';
 
 import '../../support/fakes.dart';
@@ -22,7 +23,7 @@ void main() {
     store.stored = const AppSettings(defaultSystemPrompt: 'from disk');
     final c = container();
     expect(c.read(settingsProvider), const AppSettings());
-    await Future<void>.delayed(Duration.zero);
+    await c.read(settingsProvider.notifier).loaded;
     expect(c.read(settingsProvider).defaultSystemPrompt, 'from disk');
   });
 
@@ -43,6 +44,18 @@ void main() {
     expect(s.api.selectedModel, 'gpt-4');
     expect(s.generation.temperature, 0.3);
     expect(s.defaultSystemPrompt, 'You are helpful');
+  });
+
+  test("what the user says of one model leaves the others' alone", () {
+    final c = container();
+    c.read(settingsProvider.notifier)
+      ..declareModelTraits('a', const ModelTraits(vision: false))
+      ..declareModelTraits('b', const ModelTraits(tools: false))
+      ..declareModelTraits('a', const ModelTraits(vision: true));
+    expect(c.read(settingsProvider).api.modelTraits, const {
+      'a': ModelTraits(vision: true),
+      'b': ModelTraits(tools: false),
+    });
   });
 
   test('MCP server list edits', () {

@@ -54,20 +54,21 @@ class ContextBudget {
   /// (`GenerationSettings.maxTokens`).
   final int answerTokens;
 
-  /// How many of the history's images travel, the newest first. Zero
+  /// How many of the history's images travel, the newest first. `null`
   /// sends every one of them, and that is the default: keeping only the
   /// last few is not a norm — the one documented precedent is
   /// Anthropic's computer-use demo, which keeps three on the stated
   /// assumption that "images are screenshots that are of diminishing
   /// value as the conversation progresses". That assumption holds for an
   /// agent watching a screen and not for a conversation about three
-  /// photographs, so the user says which they are having.
-  final int imageLimit;
+  /// photographs, so the user says which they are having. `0` sends
+  /// none: what a model without vision gets.
+  final int? imageLimit;
 
   const ContextBudget({
     required this.contextLength,
     required this.answerTokens,
-    this.imageLimit = 0,
+    this.imageLimit,
   });
 
   /// The whole history travels, whatever it weighs. What an image
@@ -76,7 +77,7 @@ class ContextBudget {
   const ContextBudget.unlimited()
     : contextLength = 0,
       answerTokens = 0,
-      imageLimit = 0;
+      imageLimit = null;
 
   /// This budget against [tokens], the window the server said.
   ContextBudget withContextLength(int tokens) => ContextBudget(
@@ -215,9 +216,10 @@ HistoryTrim trimHistory(
   int prelude = 0,
   int margin = 0,
 }) {
-  final limited = budget.imageLimit > 0
-      ? _limitImages(history, budget.imageLimit)
-      : (history: history, dropped: 0);
+  final limited = switch (budget.imageLimit) {
+    null => (history: history, dropped: 0),
+    final limit => _limitImages(history, limit),
+  };
 
   var kept = limited.history;
   // Each message weighed once; dropping a run subtracts what it cost.

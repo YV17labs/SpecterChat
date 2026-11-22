@@ -7,6 +7,7 @@ import '../../../domain/models/context_length.dart';
 import '../../../domain/models/conversation_settings.dart';
 import '../../../domain/models/effective_settings.dart';
 import '../../../domain/models/image_settings.dart';
+import '../../../domain/models/model_info.dart';
 import '../../providers/conversation_provider.dart';
 import '../../providers/conversation_settings_provider.dart';
 import '../../providers/effective_settings_provider.dart';
@@ -19,6 +20,7 @@ import 'image_settings_section.dart';
 import 'mcp/mcp_server_tile.dart';
 import 'mcp/mcp_servers_editor.dart';
 import 'model_selector.dart';
+import 'model_traits_field.dart';
 import 'photo_metadata_section.dart';
 
 /// Right sidebar. API connection (context length included), MCP server
@@ -27,9 +29,12 @@ import 'photo_metadata_section.dart';
 /// is selected, the global defaults otherwise.
 ///
 /// The middle of the panel depends on the selected model: a text LLM gets
-/// the sampling, context, system prompt and MCP sections; an image model
-/// (`selectedImageModelProvider`) gets the "Image" section instead — the
-/// image server ignores sampling parameters, system prompts and tools, so
+/// its capabilities, the sampling, context, system prompt and MCP
+/// sections — less Images Kept without vision and MCP without tools
+/// (`selectedModelTraitsProvider`); an image model
+/// (`selectedImageModelProvider`) gets the "Image" section and what
+/// "Save as…" writes into the pictures it makes instead — the image
+/// server ignores sampling parameters, system prompts and tools, so
 /// showing them would only mislead.
 class SettingsPanel extends ConsumerStatefulWidget {
   const SettingsPanel({super.key});
@@ -39,38 +44,17 @@ class SettingsPanel extends ConsumerStatefulWidget {
 }
 
 class _SettingsPanelState extends ConsumerState<SettingsPanel> {
-  late final TextEditingController _baseUrlController;
-  late final TextEditingController _apiKeyController;
-  late final TextEditingController _systemPromptController;
-  late final TextEditingController _maxTokensController;
-  late final TextEditingController _contextLengthController;
-  late final TextEditingController _imageHistoryLimitController;
+  final _baseUrlController = TextEditingController();
+  final _apiKeyController = TextEditingController();
+  final _systemPromptController = TextEditingController();
+  final _maxTokensController = TextEditingController();
+  final _contextLengthController = TextEditingController();
 
   @override
   void initState() {
     super.initState();
-    final settings = ref.read(settingsProvider);
-    _baseUrlController = TextEditingController(text: settings.api.baseUrl);
-    _apiKeyController = TextEditingController(text: settings.api.apiKey);
-    _systemPromptController = TextEditingController(
-      text: settings.defaultSystemPrompt,
-    );
-    _maxTokensController = TextEditingController(
-      text: settings.generation.maxTokens.toString(),
-    );
-    _contextLengthController = TextEditingController(
-      text: settings.api.contextLength.toString(),
-    );
-    _imageHistoryLimitController = TextEditingController(
-      text: settings.api.imageHistoryLimit.toString(),
-    );
-
-    // Sync controllers once when settings finish loading from disk.
-    late final ProviderSubscription<AppSettings> sub;
-    sub = ref.listenManual(settingsProvider, (prev, next) {
-      _syncControllers();
-      sub.close();
-    });
+    // The stored settings are in before the first frame (`main`).
+    _syncControllers();
   }
 
   @override
@@ -80,19 +64,17 @@ class _SettingsPanelState extends ConsumerState<SettingsPanel> {
     _systemPromptController.dispose();
     _maxTokensController.dispose();
     _contextLengthController.dispose();
-    _imageHistoryLimitController.dispose();
     super.dispose();
   }
 
-  /// Text controllers are not reactive — refill them from the resolved
-  /// settings whenever the underlying scope changes.
+  /// Text controllers are not reactive — fill them from the resolved
+  /// settings, and again whenever the underlying scope changes.
   void _syncControllers() {
     final effective = ref.read(effectiveSettingsProvider);
     final global = ref.read(settingsProvider);
     _baseUrlController.text = global.api.baseUrl;
     _apiKeyController.text = global.api.apiKey;
     _contextLengthController.text = global.api.contextLength.toString();
-    _imageHistoryLimitController.text = effective.imageHistoryLimit.toString();
     _systemPromptController.text = effective.systemPrompt;
     _maxTokensController.text = effective.generation.maxTokens.toString();
   }
@@ -122,6 +104,8 @@ class _SettingsPanelState extends ConsumerState<SettingsPanel> {
         : ref.watch(conversationSettingsProvider(conversationId));
     final generation = pending?.generation ?? effective.generation;
     final image = pending?.image ?? effective.image;
+    final imagesKept =
+        pending?.imageHistoryLimit ?? effective.imageHistoryLimit;
     final imageModel = ref.watch(selectedImageModelProvider);
     final contextLength = ref.watch(contextLengthProvider);
 
@@ -167,6 +151,11 @@ class _SettingsPanelState extends ConsumerState<SettingsPanel> {
             value: image,
             onChanged: (s) => _updateImage(conversationId, s),
           ),
+          const Divider(height: 32),
+          PhotoMetadataSection(
+            value: settings.photoMetadata,
+            onChanged: ref.read(settingsProvider.notifier).updatePhotoMetadata,
+          ),
         ] else
           ..._textModelSections(
             context,
@@ -174,16 +163,11 @@ class _SettingsPanelState extends ConsumerState<SettingsPanel> {
             effective: effective,
             conversationId: conversationId,
             generation: generation,
+            imagesKept: imagesKept,
             contextLength: contextLength,
             published: ref.watch(contextLengthPublishedProvider),
+            traits: ref.watch(selectedModelTraitsProvider),
           ),
-
-        const Divider(height: 32),
-
-        PhotoMetadataSection(
-          value: settings.photoMetadata,
-          onChanged: ref.read(settingsProvider.notifier).updatePhotoMetadata,
-        ),
 
         const Divider(height: 32),
 
@@ -201,11 +185,21 @@ class _SettingsPanelState extends ConsumerState<SettingsPanel> {
     required EffectiveSettings effective,
     required String? conversationId,
     required GenerationSettings generation,
+    required int imagesKept,
     required ContextLength contextLength,
     required bool published,
+    required EffectiveTraits traits,
   }) {
     final styles = context.specterStyles;
     return [
+      const SizedBox(height: 8),
+      // The model's, the same for every conversation.
+      ModelTraitsField(
+        traits: traits,
+        onDeclared: (declared) => ref
+            .read(settingsProvider.notifier)
+            .declareModelTraits(settings.api.selectedModel, declared),
+      ),
       const SizedBox(height: 8),
       // The server's, the same for every conversation: typed in only when
       // the server does not publish it.
@@ -236,17 +230,18 @@ class _SettingsPanelState extends ConsumerState<SettingsPanel> {
         (false, false) =>
           'Not reported by the server: enter the window it runs with.',
       }, style: styles.caption),
-      const SizedBox(height: 8),
-      LabeledField(
-        label: 'Images Kept',
-        child: _IntField(
-          controller: _imageHistoryLimitController,
-          hint: '0 — every image',
-          onChanged: (v) {
-            if (v >= 0) _updateImageHistoryLimit(conversationId, v);
-          },
+      if (traits.vision) ...[
+        const SizedBox(height: 8),
+        // `0` keeps every image: the field is then empty and reads "All",
+        // where a `0` would read "none".
+        OptionalNumberField<int>(
+          label: 'Images Kept',
+          hint: 'All',
+          value: imagesKept == 0 ? null : imagesKept,
+          parse: positiveInt,
+          onChanged: (n) => _updateImageHistoryLimit(conversationId, n ?? 0),
         ),
-      ),
+      ],
 
       const Divider(height: 32),
 
@@ -327,45 +322,47 @@ class _SettingsPanelState extends ConsumerState<SettingsPanel> {
         onChanged: (value) => _updateSystemPrompt(conversationId, value),
       ),
 
-      const Divider(height: 32),
+      if (traits.tools) ...[
+        const Divider(height: 32),
 
-      SectionHeader(
-        title: 'MCP Servers',
-        trailing: IconButton(
-          icon: const Icon(Icons.edit, size: 18),
-          tooltip: 'Edit MCP Servers (JSON)',
-          onPressed: () => _editMcpServers().ignore(),
+        SectionHeader(
+          title: 'MCP Servers',
+          trailing: IconButton(
+            icon: const Icon(Icons.edit, size: 18),
+            tooltip: 'Edit MCP Servers (JSON)',
+            onPressed: () => _editMcpServers().ignore(),
+          ),
         ),
-      ),
-      const SizedBox(height: 8),
-      if (settings.mcpServers.isEmpty)
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 16),
-          child: Center(
-            child: Text(
-              'No MCP servers configured',
-              style: TextStyle(
-                color: context.specterStyles.textFaint,
-                fontSize: 13,
+        const SizedBox(height: 8),
+        if (settings.mcpServers.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            child: Center(
+              child: Text(
+                'No MCP servers configured',
+                style: TextStyle(
+                  color: context.specterStyles.textFaint,
+                  fontSize: 13,
+                ),
               ),
             ),
-          ),
-        )
-      else
-        for (final server in settings.mcpServers)
-          McpServerTile(
-            server: server,
-            enabledInConversation: conversationId == null
-                ? null
-                : effective.enabledMcpServerIds.contains(server.id),
-            onToggleConversation: conversationId == null
-                ? null
-                : (enabled) => _toggleMcpServerForConversation(
-                    conversationId,
-                    server.id,
-                    enabled,
-                  ),
-          ),
+          )
+        else
+          for (final server in settings.mcpServers)
+            McpServerTile(
+              server: server,
+              enabledInConversation: conversationId == null
+                  ? null
+                  : effective.enabledMcpServerIds.contains(server.id),
+              onToggleConversation: conversationId == null
+                  ? null
+                  : (enabled) => _toggleMcpServerForConversation(
+                      conversationId,
+                      server.id,
+                      enabled,
+                    ),
+            ),
+      ],
     ];
   }
 

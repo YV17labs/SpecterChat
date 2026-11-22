@@ -115,6 +115,87 @@ void main() {
     },
   );
 
+  group('what the selected model reads and calls', () {
+    Future<void> select(String model) async {
+      container
+          .read(settingsProvider.notifier)
+          .updateApi(ApiSettings(selectedModel: model));
+      container.read(modelCatalogProvider);
+      await settle();
+      await settle();
+    }
+
+    test("the server's list says it, the user's word does not count", () async {
+      llm.models = const [
+        ModelInfo(id: 'vl', traits: ModelTraits(vision: true, tools: false)),
+      ];
+      await select('vl');
+      container
+          .read(settingsProvider.notifier)
+          .declareModelTraits(
+            'vl',
+            const ModelTraits(vision: false, tools: true),
+          );
+      final traits = container.read(selectedModelTraitsProvider);
+      expect(traits.reported, const ModelTraits(vision: true, tools: false));
+      expect((traits.vision, traits.tools), (true, false));
+      expect(container.read(acceptsImagesProvider), isTrue);
+    });
+
+    test('a server that says nothing leaves it to the user', () async {
+      llm.models = const [_textModel];
+      await select('txt');
+      expect(container.read(selectedModelTraitsProvider).vision, isTrue);
+      expect(container.read(acceptsImagesProvider), isTrue);
+
+      container
+          .read(settingsProvider.notifier)
+          .declareModelTraits('txt', const ModelTraits(vision: false));
+      expect(container.read(selectedModelTraitsProvider).vision, isFalse);
+      expect(container.read(acceptsImagesProvider), isFalse);
+    });
+
+    test(
+      'what the server said is kept, through a refresh that fails',
+      () async {
+        const said = ModelTraits(vision: false, tools: false);
+        llm.models = const [ModelInfo(id: 'vl', traits: said)];
+        await select('vl');
+        expect(store.storedTraits, {'vl': said});
+
+        llm.fetchModelsError = LlmException('down');
+        await container.read(modelCatalogProvider.notifier).refresh();
+        expect(container.read(selectedModelTraitsProvider).reported, said);
+        expect(container.read(acceptsImagesProvider), isFalse);
+      },
+    );
+
+    test('and at the next launch, before the server is asked', () async {
+      const said = ModelTraits(vision: false, tools: true);
+      store.storedTraits = const {'vl': said};
+      llm.fetchModelsError = LlmException('down');
+      await select('vl');
+      expect(container.read(selectedModelTraitsProvider).reported, said);
+    });
+
+    test('forgotten once the server lists the model saying nothing', () async {
+      store.storedTraits = const {'txt': ModelTraits(vision: false)};
+      llm.models = const [_textModel];
+      await select('txt');
+      expect(
+        container.read(selectedModelTraitsProvider).reported,
+        const ModelTraits(),
+      );
+      expect(store.storedTraits, isEmpty);
+    });
+
+    test('an image model takes pictures to work from', () async {
+      llm.models = const [_imageModel];
+      await select('img');
+      expect(container.read(acceptsImagesProvider), isTrue);
+    });
+  });
+
   test('refresh() re-fetches and the latest result wins', () async {
     container.read(modelCatalogProvider);
     await settle();

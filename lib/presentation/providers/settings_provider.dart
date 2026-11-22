@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../domain/models/app_settings.dart';
 import '../../domain/models/image_settings.dart';
+import '../../domain/models/model_info.dart';
 import '../../domain/repositories/i_settings_store.dart';
 import '../../infrastructure/persistence/shared_preferences_settings_store.dart';
 
@@ -17,21 +18,27 @@ final settingsProvider = NotifierProvider<SettingsNotifier, AppSettings>(
 );
 
 /// Global settings. Starts with defaults, replaces them once the store has
-/// loaded, and writes back on a short debounce after every change.
+/// loaded — which the app waits for before its first frame ([loaded]) —
+/// and writes back on a short debounce after every change.
 class SettingsNotifier extends Notifier<AppSettings> {
   static const _saveDebounce = Duration(milliseconds: 500);
   Timer? _saveTimer;
 
+  /// Completes once the stored settings, if there are any, have replaced
+  /// the defaults. `main` waits for it before the first frame, so nothing
+  /// is built — no field filled, no server asked — on the defaults first.
+  late final Future<void> loaded;
+
   @override
   AppSettings build() {
     ref.onDispose(() => _saveTimer?.cancel());
-    unawaited(_load());
+    loaded = _load();
     return const AppSettings();
   }
 
   Future<void> _load() async {
-    final loaded = await ref.read(settingsStoreProvider).load();
-    if (loaded != null) state = loaded;
+    final stored = await ref.read(settingsStoreProvider).load();
+    if (stored != null) state = stored;
   }
 
   void _scheduleSave() {
@@ -44,6 +51,12 @@ class SettingsNotifier extends Notifier<AppSettings> {
   void updateApi(ApiSettings api) {
     state = state.copyWith(api: api);
     _scheduleSave();
+  }
+
+  /// Say what [model] reads and calls, for what its server does not say.
+  void declareModelTraits(String model, ModelTraits traits) {
+    final api = state.api;
+    updateApi(api.copyWith(modelTraits: {...api.modelTraits, model: traits}));
   }
 
   void updateGeneration(GenerationSettings generation) {

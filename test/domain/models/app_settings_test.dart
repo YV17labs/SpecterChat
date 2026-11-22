@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:specterchat/domain/models/app_settings.dart';
+import 'package:specterchat/domain/models/model_info.dart';
 
 void main() {
   group('ApiSettings', () {
@@ -17,10 +18,15 @@ void main() {
         baseUrl: 'http://example.com/v1',
         apiKey: 'sk-test',
         selectedModel: 'gpt-4',
+        // What the user says of each model their server does not describe.
+        modelTraits: {
+          'gpt-oss:20b': ModelTraits(vision: false),
+          'qwen3.8:27b': ModelTraits(vision: true, tools: true),
+        },
       );
-      final json = settings.toJson();
-      final restored = ApiSettings.fromJson(json);
-      expect(restored, settings);
+      final json =
+          jsonDecode(jsonEncode(settings.toJson())) as Map<String, dynamic>;
+      expect(ApiSettings.fromJson(json), settings);
     });
 
     test('copyWith works', () {

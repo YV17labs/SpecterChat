@@ -1,6 +1,7 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 import 'image_settings.dart';
+import 'model_info.dart';
 
 part 'app_settings.freezed.dart';
 part 'app_settings.g.dart';
@@ -22,6 +23,10 @@ abstract class ApiSettings with _$ApiSettings {
     /// last few is what an agent watching a screen wants, not what a
     /// conversation about three photographs wants.
     @Default(0) int imageHistoryLimit,
+
+    /// What the user says text models read and call, by model id — for
+    /// what their server does not say (`EffectiveTraits`).
+    @Default(<String, ModelTraits>{}) Map<String, ModelTraits> modelTraits,
   }) = _ApiSettings;
 
   factory ApiSettings.fromJson(Map<String, dynamic> json) =>

@@ -16,7 +16,8 @@ final modelCatalogStoreProvider = Provider<IModelCatalogStore>(
 );
 
 /// What the server lists under `/models`, plus the last known description
-/// of the image models among them and of the windows models run with.
+/// of the image models among them, of what its text models read and call,
+/// and of the windows models run with.
 class ModelCatalog {
   /// The live list: loading until the first fetch settles, then the
   /// result of the latest [ModelCatalogNotifier.refresh].
@@ -26,6 +27,12 @@ class ModelCatalog {
   /// Persisted, so it is right at launch before the first fetch completes
   /// and survives a server that is temporarily down.
   final Map<String, ImageModelInfo> imageModels;
+
+  /// What the server last said each text model reads and calls, by id —
+  /// for the models whose entry says it. Persisted like [imageModels], so
+  /// a refresh, a launch or a server down for a moment does not take it
+  /// back.
+  final Map<String, ModelTraits> traits;
 
   /// The window each server last said it runs each model with. Persisted:
   /// a server says it only once it has loaded the model, and the counts
@@ -39,6 +46,7 @@ class ModelCatalog {
   const ModelCatalog({
     required this.models,
     required this.imageModels,
+    this.traits = const {},
     this.contextLengths = const {},
     this.publishing = const {},
   });
@@ -46,11 +54,13 @@ class ModelCatalog {
   ModelCatalog copyWith({
     AsyncValue<List<ModelInfo>>? models,
     Map<String, ImageModelInfo>? imageModels,
+    Map<String, ModelTraits>? traits,
     ContextLengthsByServer? contextLengths,
     Set<String>? publishing,
   }) => ModelCatalog(
     models: models ?? this.models,
     imageModels: imageModels ?? this.imageModels,
+    traits: traits ?? this.traits,
     contextLengths: contextLengths ?? this.contextLengths,
     publishing: publishing ?? this.publishing,
   );
@@ -61,8 +71,9 @@ final modelCatalogProvider =
       ModelCatalogNotifier.new,
     );
 
-/// Owns the `/models` fetch, the persisted image-model cache and the
-/// windows servers report ([keepContextLength]).
+/// Owns the `/models` fetch, the persisted caches of image models and of
+/// what text models read and call, and the windows servers report
+/// ([keepContextLength]).
 ///
 /// Fetching is an action ([refresh]), not a derivation: it runs once at
 /// startup, again whenever the connection changes, and when the user asks.
@@ -97,11 +108,15 @@ class ModelCatalogNotifier extends Notifier<ModelCatalog> {
 
   Future<void> _load() async {
     final store = ref.read(modelCatalogStoreProvider);
-    final imageModels = await store.load();
-    final contextLengths = await store.loadContextLengths();
+    final (imageModels, traits, contextLengths) = await (
+      store.load(),
+      store.loadTraits(),
+      store.loadContextLengths(),
+    ).wait;
     if (!ref.mounted) return;
     state = state.copyWith(
       imageModels: imageModels,
+      traits: traits,
       contextLengths: contextLengths,
     );
   }
@@ -123,10 +138,22 @@ class ModelCatalogNotifier extends Notifier<ModelCatalog> {
       return;
     }
     if (stale()) return;
-    final merged = _mergeImageModels(state.imageModels, models);
-    final changed = !mapEquals(merged, state.imageModels);
-    state = state.copyWith(models: AsyncData(models), imageModels: merged);
-    if (changed) await ref.read(modelCatalogStoreProvider).save(merged);
+    final imageModels = _merge(state.imageModels, models, (m) => m.image);
+    final traits = _merge(
+      state.traits,
+      models,
+      (m) => m.traits == const ModelTraits() ? null : m.traits,
+    );
+    final imagesChanged = !mapEquals(imageModels, state.imageModels);
+    final traitsChanged = !mapEquals(traits, state.traits);
+    state = state.copyWith(
+      models: AsyncData(models),
+      imageModels: imageModels,
+      traits: traits,
+    );
+    final store = ref.read(modelCatalogStoreProvider);
+    if (imagesChanged) await store.save(imageModels);
+    if (traitsChanged) await store.saveTraits(traits);
     await refreshContextLength();
   }
 
@@ -177,20 +204,22 @@ class ModelCatalogNotifier extends Notifier<ModelCatalog> {
     }
   }
 
-  /// Ids the server now lists as image models are added or replaced; ids
-  /// it lists as text models are forgotten; ids absent from the list are
-  /// left as they were (the server may be a different one for a moment).
-  static Map<String, ImageModelInfo> _mergeImageModels(
-    Map<String, ImageModelInfo> known,
+  /// [known] with what the server now lists: an id is set to what [of]
+  /// reads in its entry, or forgotten when the entry says nothing of it;
+  /// ids absent from the list are left as they were (the server may be a
+  /// different one for a moment).
+  static Map<String, V> _merge<V>(
+    Map<String, V> known,
     List<ModelInfo> models,
+    V? Function(ModelInfo model) of,
   ) {
-    final merged = Map<String, ImageModelInfo>.from(known);
+    final merged = Map<String, V>.from(known);
     for (final m in models) {
-      final image = m.image;
-      if (image == null) {
+      final value = of(m);
+      if (value == null) {
         merged.remove(m.id);
       } else {
-        merged[m.id] = image;
+        merged[m.id] = value;
       }
     }
     return merged;
@@ -206,6 +235,31 @@ final selectedImageModelProvider = Provider<ImageModelInfo?>((ref) {
   final known = ref.watch(modelCatalogProvider.select((c) => c.imageModels));
   return known[selected];
 });
+
+/// What the selected text model reads and calls: what the server last
+/// said of it, else what the user says.
+final selectedModelTraitsProvider = Provider<EffectiveTraits>((ref) {
+  final (model, declared) = ref.watch(
+    settingsProvider.select(
+      (s) => (s.api.selectedModel, s.api.modelTraits[s.api.selectedModel]),
+    ),
+  );
+  final reported = ref.watch(
+    modelCatalogProvider.select((c) => c.traits[model]),
+  );
+  return EffectiveTraits(
+    reported: reported ?? const ModelTraits(),
+    declared: declared ?? const ModelTraits(),
+  );
+});
+
+/// Whether a picture attached now has somewhere to go: an image model
+/// works from it, a text model reads it if it has vision.
+final acceptsImagesProvider = Provider<bool>(
+  (ref) =>
+      ref.watch(selectedImageModelProvider) != null ||
+      ref.watch(selectedModelTraitsProvider.select((t) => t.vision)),
+);
 
 /// The window the selected model runs with, which every count is made
 /// against: what the server reported, else the user's setting.

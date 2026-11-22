@@ -55,9 +55,12 @@ final contextBudgetProvider = Provider<ContextBudget>((ref) {
     return const ContextBudget.unlimited();
   }
   final settings = ref.watch(effectiveSettingsProvider);
+  final vision = ref.watch(selectedModelTraitsProvider.select((t) => t.vision));
+  final kept = settings.imageHistoryLimit;
   return ContextBudget(
     contextLength: ref.watch(contextLengthProvider).tokens,
     answerTokens: settings.generation.maxTokens,
-    imageLimit: settings.imageHistoryLimit,
+    // A model without vision is sent no picture at all.
+    imageLimit: vision ? (kept > 0 ? kept : null) : 0,
   );
 });

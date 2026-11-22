@@ -15,7 +15,10 @@ class ChatInputArea extends StatelessWidget {
   final List<PendingImage> pendingImages;
   final VoidCallback onSend;
   final VoidCallback onStop;
-  final VoidCallback onAttach;
+
+  /// Opens the attach dialog; `null` when the model takes no picture,
+  /// which leaves the button out.
+  final VoidCallback? onAttach;
   final ValueChanged<String> onRemoveImage;
 
   /// Opens the annotation editor for a pending image.
@@ -75,12 +78,14 @@ class ChatInputArea extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              IconButton(
-                onPressed: isGenerating ? null : onAttach,
-                icon: const Icon(Icons.attach_file),
-                tooltip: 'Attach image',
-              ),
-              const SizedBox(width: 4),
+              if (onAttach case final attach?) ...[
+                IconButton(
+                  onPressed: isGenerating ? null : attach,
+                  icon: const Icon(Icons.attach_file),
+                  tooltip: 'Attach image',
+                ),
+                const SizedBox(width: 4),
+              ],
               Expanded(
                 child: Focus(
                   onKeyEvent: _onKey,

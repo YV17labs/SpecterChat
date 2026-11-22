@@ -4,9 +4,11 @@ import 'package:specterchat/domain/models/app_settings.dart';
 import 'package:specterchat/domain/models/effective_settings.dart';
 import 'package:specterchat/domain/models/image_settings.dart';
 import 'package:specterchat/domain/models/mcp_server_state.dart';
+import 'package:specterchat/domain/models/model_info.dart';
 import 'package:specterchat/domain/services/i_mcp_service.dart';
 import 'package:specterchat/presentation/providers/effective_settings_provider.dart';
 import 'package:specterchat/presentation/providers/mcp_provider.dart';
+import 'package:specterchat/presentation/providers/model_catalog_provider.dart';
 import 'package:specterchat/presentation/providers/settings_provider.dart';
 
 import '../../support/fakes.dart';
@@ -34,11 +36,13 @@ void main() {
   ProviderContainer container({
     List<String> enabledIds = const ['srv-1'],
     IMcpService? mcp,
+    EffectiveTraits traits = const EffectiveTraits(),
   }) {
     final c = ProviderContainer(
       overrides: [
         settingsStoreProvider.overrideWithValue(InMemorySettingsStore()),
         effectiveSettingsProvider.overrideWithValue(_effective(enabledIds)),
+        selectedModelTraitsProvider.overrideWithValue(traits),
         if (mcp != null) mcpServiceProvider.overrideWithValue(mcp),
       ],
     );
@@ -140,6 +144,16 @@ void main() {
         );
       },
     );
+
+    test('none for a model that calls no tools', () async {
+      final c = container(
+        mcp: _ConnectingMcp((_) => McpConnectResult(tools: [tool('search')])),
+        traits: const EffectiveTraits(declared: ModelTraits(tools: false)),
+      );
+      c.read(settingsProvider.notifier).replaceMcpServers([_srv]);
+      await c.read(mcpServerStatesProvider.notifier).connect(_srv);
+      expect(c.read(activeMcpServersProvider), isEmpty);
+    });
 
     test('excludes servers not enabled for the conversation', () async {
       final c = container(

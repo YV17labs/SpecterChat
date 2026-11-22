@@ -46,6 +46,19 @@ void main() {
     expect(loaded['next']!.api, ImageApi.chatGeneration);
   });
 
+  test('what text models read and call round-trips on its own key', () async {
+    SharedPreferences.setMockInitialValues({});
+    expect(await store.loadTraits(), isEmpty);
+    const traits = {
+      'qwen3-vl': ModelTraits(vision: true, tools: true),
+      'gemma': ModelTraits(vision: true, tools: false),
+    };
+    await store.saveTraits(traits);
+    expect(await store.loadTraits(), traits);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getKeys(), {'model_catalog.traits'});
+  });
+
   test('the windows servers reported round-trip under their own key', () async {
     SharedPreferences.setMockInitialValues({});
     expect(await store.loadContextLengths(), isEmpty);

@@ -21,7 +21,10 @@ Layered, dependency direction strictly inward. Enforced by
 
 ```
 lib/
-  main.dart            — App entry point, window config
+  main.dart            — App entry point, window config; the stored
+                         settings are loaded before the first frame
+                         (`SettingsNotifier.loaded`), so nothing is built
+                         on the defaults first
   core/                — Theme, logging, app identity, id generation, HTTP
                          User-Agent client. Depends on no other layer.
   core/                — … plus image_mime (magic-byte sniffer, accepted
@@ -34,7 +37,9 @@ lib/
     models/            — app_settings, mcp_server_state (runtime, not
                          persisted), conversation, conversation_settings,
                          effective_settings, message, image_settings,
-                         model_info, annotation, request_profile (what a
+                         model_info (+ ModelTraits / EffectiveTraits:
+                         what a text model reads and calls), annotation,
+                         request_profile (what a
                          request carries: text sampling vs image options),
                          photo_metadata (PhotoMetadata = PhotoSummary +
                          the verbatim PhotoMetadataBlocks; the
@@ -101,7 +106,9 @@ lib/
                          the debounced write lives in ConversationActions),
                          ModelCatalogNotifier (owns the /models fetch, the
                          persisted image-model cache and the windows
-                         servers report; contextLengthProvider),
+                         servers report; contextLengthProvider,
+                         selectedModelTraitsProvider,
+                         acceptsImagesProvider),
                          ComposerNotifier
                          (pending images per conversation), image service
                          providers, requestProfileProvider,
@@ -175,7 +182,9 @@ Rules that keep it that way:
 test/
   architecture_test.dart   — layer import rules
   support/                 — in-memory fakes (repos, LLM, MCP, settings
-                             store) and `pumpApp` widget harness
+                             store) and `pumpApp` widget harness (loads
+                             the stored settings before building, as
+                             `main` does)
   core/ domain/ application/ infrastructure/ presentation/
                            — mirror lib/; widget tests in presentation/ui
 ```
@@ -336,8 +345,9 @@ the `DescribedImage` over.
 
 **Image models.** `ModelCatalogNotifier` owns the `/models` fetch (at
 startup, on base URL / key change, on refresh) and merges the image-model
-descriptions into `IModelCatalogStore`; `selectedImageModelProvider` reads
-that cache so the panel is right before the first fetch.
+descriptions and what text models read and call ("Model traits") into
+`IModelCatalogStore`; `selectedImageModelProvider` reads that cache so the
+panel is right before the first fetch.
 `requestProfileProvider` turns the selection into a `TextRequestProfile`
 or `ImageRequestProfile`, snapshotted per send in `ChatSessionDeps`.
 
@@ -474,7 +484,8 @@ schema bump: JSON column and the existing `attachments` table.
   `ImageExporter.save`: `IImageIo.saveImage` asks for a location first and
   only then calls back for the file (`prepare`), so a cancelled dialog
   loads and copies nothing. Two global switches, `AppSettings.photoMetadata`
-  (`PhotoMetadataExport`, right panel "Photo Metadata"): keep the original
+  (`PhotoMetadataExport`, right panel "Photo Metadata", shown with an
+  image model — what a text model makes holds no photo): keep the original
   metadata and mark generated images as AI, both on by default (the latter
   is `markGeneratedAsAi`; the first version's `markAiEdited: false` is
   ignored on load so the new default applies). The codec splices the
@@ -571,7 +582,10 @@ the one or two it works from for an Images API turn.
 - **Images go before turns do.** One picture is worth thousands of tokens
   of conversation, so the image limit is applied first and only what
   still does not fit costs whole runs.
-- **`imageHistoryLimit` is off by default** (`0` = every image travels).
+- **`imageHistoryLimit` is off by default** (`0` = every image travels;
+  the field then reads "All"). `ContextBudget.imageLimit` is `null` for
+  every image and `0` for none, which is what a model without vision
+  gets (see "Model traits").
   Keeping only the last few is *not* a norm: the one documented
   precedent is Anthropic's computer-use demo, which keeps three because
   "images are screenshots that are of diminishing value as the
@@ -747,9 +761,10 @@ with no default: a field the model cannot honour is a 400 that names it,
 shown as the turn's error.
 `ModelCatalogNotifier.refresh()` runs the fetch (startup, base URL / key
 change debounced behind the typing, refresh button — not on model
-selection) and merges the image entries into `IModelCatalogStore` (`SharedPreferencesModelCatalogStore`,
-its own key); `selectedImageModelProvider` reads that cache — so the
-panel is right at startup, before any fetch.
+selection) and merges the image entries into `IModelCatalogStore`
+(`SharedPreferencesModelCatalogStore`, its own key);
+`selectedImageModelProvider` reads that cache — so the panel is right at
+startup, before any fetch.
 
 Settings: `ImageSettings` (all fields nullable = server default) lives in
 `AppSettings.image` (global default) and `ConversationSettings.image`
@@ -828,7 +843,8 @@ recommended", and "· recommended" on the size (offered even when the
 server's base sizes leave it out).
 
 A number that may be left unset — Seed, and Steps / Guidance when the
-server gives no default — is one widget, `_OptionalNumberField`. Text
+server gives no default — is one widget, `OptionalNumberField`
+(`widgets/settings_fields.dart`, which Images Kept uses too). Text
 that is no value sets nothing and says so (error state), and the field
 goes back to the value actually set when it is left: what it shows at
 rest is what is sent. For a model that publishes no range the panel
@@ -842,12 +858,59 @@ backend picker or prompt-rewriting switch. Unknown keys in `generation`
 `ImageSettings` JSON (`strength`, `enhance`, `editMode`, `backend`) are
 ignored on load.
 
+## Model traits
+
+What a text model reads and calls — `ModelTraits`: `vision` (the
+conversation's pictures are sent to it) and `tools` (the MCP servers'
+tools are offered) — decides what the panel shows and what a request
+carries. The OpenAI API does not say it, and the app asks nothing else:
+no Ollama `/api/show`, no probing request.
+
+- **Read from the `/models` entry when the server puts it there**
+  (`OpenAiCodec.parseModelInfo` → `ModelInfo.traits`): a `capabilities`
+  list (mlx-serve: `vision`, `tool_use`) names everything the model does,
+  so what it leaves out it cannot do; OpenRouter says it in
+  `architecture.input_modalities` and `supported_parameters`. Ollama,
+  LM Studio, vLLM and api.openai.com list ids only (checked on Ollama
+  0.40.17). What a server said is kept like the image descriptions
+  (`ModelCatalog.traits`, persisted under `model_catalog.traits`): a
+  launch, a refresh or a server down for a moment does not take it back,
+  and an id listed again saying nothing is forgotten.
+- **Otherwise the user says it**, per model id
+  (`ApiSettings.modelTraits`, "Capabilities" under Model in the right
+  panel, `SettingsNotifier.declareModelTraits`). What the server reports
+  is shown and cannot be changed, like a reported window.
+- **What nobody says is there** (`EffectiveTraits`: reported, else
+  declared, else `true`): hiding what a model can do would lose it
+  without a word; offering what it cannot do gets an error from its
+  server. So a server that says nothing gets today's panel.
+- **Without vision**: no "Images Kept", no attach button. The composer
+  refuses pictures in `ComposerNotifier` alone, through
+  `acceptsImagesProvider`: `attach` (dialog, drop, paste, "Annotate &
+  reuse") returns `ImagesNotRead` before the file is read — it takes the
+  lazy `ImageFileSource` —, and `take` leaves a draft whose images were
+  attached before the switch in place (`null`); `ChatComposer` turns both
+  into a snackbar. A paste reads the clipboard's text first, its image
+  only when there is no text. A request carries no picture
+  (`ContextBudget.imageLimit: 0`, counted in `droppedImages`).
+- **Without tools**: no "MCP Servers" section, and no active server
+  (`activeMcpServersProvider` is empty): a request is offered no tool,
+  its system prompt holds no MCP instructions, and the tool executor
+  routes nothing.
+- **Image models are not declared.** Every server that makes pictures
+  the way the app asks for them says so itself (Pictor, mlx-serve), and
+  Ollama does not serve the Images API (`/v1/images/generations` is a
+  404 on 0.40.17): a model taken for an image model by mistake would
+  fail every turn.
+
 ## Key Architecture Decisions
 - OpenAI-compatible API only — no Anthropic/Claude API, nothing specific
   to one server for chatting (not Ollama's native API). The wire format
   is confined to `infrastructure/llm/openai_codec.dart`; `ILlmService`
   takes domain `Message`s. The one thing read beside it is the context
-  window (`server_context_length.dart`), which the API cannot carry
+  window (`server_context_length.dart`), which the API cannot carry;
+  what a model reads and calls comes from the `/models` list or from
+  the user ("Model traits")
 - Sampling is the OpenAI API's fields only (`GenerationSettings`): no
   top_k, min_p or repeat_penalty. Ollama's `/v1` ignores them (checked on
   0.40.17: top_k 1 and min_p 0.99 leave sampling free, repeat_penalty 100

@@ -187,6 +187,24 @@ void main() {
       expect(_resultText(trimmed.history[0]), 'old');
     });
 
+    test('a limit of zero sends no picture: a model without vision', () {
+      final history = [
+        _assistant([const ContentBlock.text(text: 'drawn'), _image], id: 'a'),
+        _toolResult('shot', id: 'b', image: true),
+      ];
+      final none = trimHistory(
+        history,
+        const ContextBudget(contextLength: 0, answerTokens: 0, imageLimit: 0),
+      );
+      expect(none.droppedImages, 2);
+      expect(none.history.any((m) => m.hasImages), isFalse);
+      expect(_resultText(none.history[1]), 'shot');
+
+      final all = trimHistory(history, const ContextBudget.unlimited());
+      expect(all.droppedImages, 0);
+      expect(all.history.every((m) => m.hasImages), isTrue);
+    });
+
     test('what still does not fit is dropped one whole run at a time', () {
       final history = [_heavy('a'), _heavy('b'), _heavy('c')];
       final trimmed = trimHistory(

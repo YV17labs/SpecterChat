@@ -11,8 +11,13 @@ part 'model_info.g.dart';
 /// say so); the UI switches to image settings when it is present.
 @freezed
 abstract class ModelInfo with _$ModelInfo {
-  const factory ModelInfo({required String id, ImageModelInfo? image}) =
-      _ModelInfo;
+  const factory ModelInfo({
+    required String id,
+    ImageModelInfo? image,
+
+    /// What the server says a text model reads and calls.
+    @Default(ModelTraits()) ModelTraits traits,
+  }) = _ModelInfo;
 
   const ModelInfo._();
 
@@ -20,6 +25,41 @@ abstract class ModelInfo with _$ModelInfo {
       _$ModelInfoFromJson(json);
 
   bool get isImage => image != null;
+}
+
+/// What a text model can be sent besides text: pictures ([vision]) and
+/// tool definitions ([tools]). A field is `null` while it is not known —
+/// the server did not say it (`ModelInfo.traits`), the user did not set
+/// it (`ApiSettings.modelTraits`).
+@freezed
+abstract class ModelTraits with _$ModelTraits {
+  const factory ModelTraits({bool? vision, bool? tools}) = _ModelTraits;
+
+  factory ModelTraits.fromJson(Map<String, dynamic> json) =>
+      _$ModelTraitsFromJson(json);
+}
+
+/// A text model as the requests and the UI treat it: what its server
+/// says ([reported]) and, of what it does not say, what the user says
+/// ([declared]). What neither says is taken to be there — everything is
+/// offered, as before the app knew any of it: hiding what a model can do
+/// would lose it without a word, offering what it cannot do gets an error
+/// from its server.
+@freezed
+abstract class EffectiveTraits with _$EffectiveTraits {
+  const factory EffectiveTraits({
+    @Default(ModelTraits()) ModelTraits reported,
+    @Default(ModelTraits()) ModelTraits declared,
+  }) = _EffectiveTraits;
+
+  const EffectiveTraits._();
+
+  /// Whether the model reads pictures: the conversation's images,
+  /// attached or returned by a tool, are sent to it.
+  bool get vision => reported.vision ?? declared.vision ?? true;
+
+  /// Whether the model calls tools: the MCP servers' tools are offered.
+  bool get tools => reported.tools ?? declared.tools ?? true;
 }
 
 /// What an image-generation backend can do today. Every flag defaults to

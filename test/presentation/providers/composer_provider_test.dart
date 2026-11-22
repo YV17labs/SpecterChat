@@ -5,21 +5,44 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:specterchat/application/images/drawing_session.dart';
 import 'package:specterchat/application/images/pending_image.dart';
 import 'package:specterchat/domain/models/annotation.dart';
+import 'package:specterchat/domain/services/i_image_io.dart';
 import 'package:specterchat/presentation/providers/composer_provider.dart';
 import 'package:specterchat/presentation/providers/image_providers.dart';
+import 'package:specterchat/presentation/providers/model_catalog_provider.dart';
 
 import '../../support/fakes.dart';
 
+/// A file holding [bytes], counting how often it is read.
+class _File {
+  final Uint8List bytes;
+  int reads = 0;
+  _File(this.bytes);
+
+  ImageFileSource named(String name) => (
+    name: name,
+    read: () async {
+      reads++;
+      return bytes;
+    },
+  );
+}
+
+ImageFileSource _png(String name, [int seed = 0]) =>
+    FakeImageIo.pickedFile(name, fakePngBytes(seed));
+
 void main() {
   late ProviderContainer container;
+  late bool acceptsImages;
   const id = 'conv';
 
   setUp(() {
+    acceptsImages = true;
     container = ProviderContainer(
       overrides: [
         imageNormalizerProvider.overrideWithValue(
           const PassThroughImageNormalizer(),
         ),
+        acceptsImagesProvider.overrideWith((_) => acceptsImages),
       ],
     );
     addTearDown(container.dispose);
@@ -31,7 +54,7 @@ void main() {
   test('attach validates, queues and reports the new id', () async {
     final sub = container.listen(composerProvider(id), (_, _) {});
     addTearDown(sub.close);
-    final result = await notifier().attach(fakePngBytes(), name: 'a.png');
+    final result = await notifier().attach(_png('a.png'));
     expect(result, isA<Attached>());
     final image = images().single;
     expect(image.id, (result as Attached).id);
@@ -40,12 +63,31 @@ void main() {
     expect(image.isAnnotated, isFalse);
   });
 
+  test('a model that takes no picture is refused one, unread', () async {
+    acceptsImages = false;
+    final sub = container.listen(composerProvider(id), (_, _) {});
+    addTearDown(sub.close);
+    final file = _File(fakePngBytes());
+    expect(await notifier().attach(file.named('a.png')), isA<ImagesNotRead>());
+    expect(file.reads, 0);
+    expect(images(), isEmpty);
+  });
+
+  test('a draft whose images the model cannot take stays a draft', () async {
+    final sub = container.listen(composerProvider(id), (_, _) {});
+    addTearDown(sub.close);
+    await notifier().attach(_png('a.png'));
+    acceptsImages = false;
+    container.invalidate(acceptsImagesProvider);
+    expect(notifier().take(), isNull);
+    expect(images(), hasLength(1));
+  });
+
   test('attach refuses unsupported bytes', () async {
     final sub = container.listen(composerProvider(id), (_, _) {});
     addTearDown(sub.close);
     final result = await notifier().attach(
-      Uint8List.fromList([1, 2, 3]),
-      name: 'x.bin',
+      FakeImageIo.pickedFile('x.bin', Uint8List.fromList([1, 2, 3])),
     );
     expect(result, isA<UnsupportedImage>());
     expect(images(), isEmpty);
@@ -55,26 +97,23 @@ void main() {
     final sub = container.listen(composerProvider(id), (_, _) {});
     addTearDown(sub.close);
     for (var i = 0; i < kMaxPendingImages; i++) {
-      expect(
-        await notifier().attach(fakePngBytes(i), name: '$i'),
-        isA<Attached>(),
-      );
+      expect(await notifier().attach(_png('$i', i)), isA<Attached>());
     }
     expect(notifier().freeSlots, 0);
+    final file = _File(fakePngBytes(99));
     expect(
-      await notifier().attach(fakePngBytes(99), name: 'one too many'),
+      await notifier().attach(file.named('one too many')),
       isA<NoRoomForImage>(),
     );
+    expect(file.reads, 0);
     expect(images(), hasLength(kMaxPendingImages));
   });
 
   test('remove, applyAnnotation, take and restore', () async {
     final sub = container.listen(composerProvider(id), (_, _) {});
     addTearDown(sub.close);
-    final a =
-        (await notifier().attach(fakePngBytes(1), name: 'a') as Attached).id;
-    final b =
-        (await notifier().attach(fakePngBytes(2), name: 'b') as Attached).id;
+    final a = (await notifier().attach(_png('a', 1)) as Attached).id;
+    final b = (await notifier().attach(_png('b', 2)) as Attached).id;
 
     const annotation = Annotation(
       shapes: [
@@ -112,7 +151,7 @@ void main() {
     notifier().remove(b);
     expect(images().map((i) => i.id), [a]);
 
-    final taken = notifier().take();
+    final taken = notifier().take()!;
     expect(taken.map((i) => i.id), [a]);
     expect(images(), isEmpty);
 
@@ -125,9 +164,7 @@ void main() {
     final sub2 = container.listen(composerProvider('two'), (_, _) {});
     addTearDown(sub1.close);
     addTearDown(sub2.close);
-    await container
-        .read(composerProvider('one').notifier)
-        .attach(fakePngBytes(), name: 'a');
+    await container.read(composerProvider('one').notifier).attach(_png('a'));
     expect(container.read(composerProvider('one')), hasLength(1));
     expect(container.read(composerProvider('two')), isEmpty);
   });

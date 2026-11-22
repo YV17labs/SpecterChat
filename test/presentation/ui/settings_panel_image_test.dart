@@ -9,6 +9,7 @@ import 'package:specterchat/presentation/providers/model_catalog_provider.dart';
 import 'package:specterchat/presentation/providers/settings_provider.dart';
 import 'package:specterchat/presentation/ui/sidebar_right/image_settings_section.dart';
 import 'package:specterchat/presentation/ui/sidebar_right/settings_panel.dart';
+import 'package:specterchat/presentation/ui/widgets/settings_fields.dart';
 
 import '../../support/pump_app.dart';
 
@@ -108,6 +109,7 @@ void main() {
     expect(find.text('System Prompt'), findsNothing);
     expect(find.text('MCP Servers'), findsNothing);
     expect(find.text('API Connection'), findsOneWidget);
+    expect(find.text('Photo Metadata'), findsOneWidget);
     expect(find.text('About'), findsOneWidget);
 
     // No capabilities caption under the title (removed on request).
@@ -326,5 +328,48 @@ void main() {
     expect(find.byType(ImageSettingsSection), findsNothing);
     expect(find.text('Generation'), findsOneWidget);
     expect(harness.modelCatalogStore.stored, isEmpty);
+  });
+
+  testWidgets('photo metadata: both on by default, global', (tester) async {
+    final harness = await _pump(tester, selected: 'qwen-image-2.1');
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(SettingsPanel)),
+    );
+    final id = await harness.conversations.createConversation();
+    container.read(conversationControllerProvider.notifier).select(id);
+    await tester.pumpAndSettle();
+
+    Finder switchOf(String label) => find.descendant(
+      of: find.widgetWithText(SwitchRow, label),
+      matching: find.byType(Switch),
+    );
+    await tester.scrollUntilVisible(
+      switchOf('Mark generated images as AI'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(switchOf('Keep the original metadata'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<Switch>(switchOf('Keep the original metadata')).value,
+      isTrue,
+    );
+    expect(
+      tester.widget<Switch>(switchOf('Mark generated images as AI')).value,
+      isTrue,
+    );
+
+    await tester.tap(switchOf('Keep the original metadata'));
+    await tester.pump();
+    // Global even with a conversation selected: no override is involved.
+    expect(
+      container.read(settingsProvider).photoMetadata,
+      const PhotoMetadataExport(keepOriginal: false),
+    );
+    await tester.pump(const Duration(seconds: 1)); // debounced save
+    expect(
+      (await harness.settingsStore.load())?.photoMetadata.keepOriginal,
+      isFalse,
+    );
   });
 }

@@ -210,7 +210,7 @@ class _SettingsPanelState extends ConsumerState<SettingsPanel> {
         label: 'Context Length',
         child: _IntField(
           controller: _contextLengthController,
-          hint: '32768',
+          hint: const ApiSettings().contextLength.toString(),
           onChanged: (v) {
             if (v > 0) _updateContextLength(conversationId, v);
           },
@@ -256,7 +256,7 @@ class _SettingsPanelState extends ConsumerState<SettingsPanel> {
         label: 'Top-K',
         child: _IntField(
           controller: _topKController,
-          hint: '0',
+          hint: const GenerationSettings().topK.toString(),
           onChanged: (v) =>
               _updateGeneration(conversationId, generation.copyWith(topK: v)),
         ),
@@ -266,7 +266,7 @@ class _SettingsPanelState extends ConsumerState<SettingsPanel> {
         label: 'Max Tokens',
         child: _IntField(
           controller: _maxTokensController,
-          hint: '4096',
+          hint: const GenerationSettings().maxTokens.toString(),
           onChanged: (v) => _updateGeneration(
             conversationId,
             generation.copyWith(maxTokens: v),

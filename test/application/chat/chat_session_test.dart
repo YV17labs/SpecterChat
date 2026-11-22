@@ -461,7 +461,7 @@ void main() {
     test(
       'a reply records what it was generated with and measured at',
       () async {
-        const generation = GenerationSettings(temperature: 0.6, topK: 20);
+        const generation = GenerationSettings(temperature: 0.6);
         final llm = FakeLlmService.events([
           [
             const ServerReport({'id': 'chatcmpl-1', 'model': 'served-name'}),

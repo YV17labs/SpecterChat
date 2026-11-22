@@ -32,13 +32,14 @@ void main() {
   });
 
   group('GenerationSettings', () {
-    test('has sensible defaults', () {
+    test('defaults to what Qwen 3.8 recommends for thinking mode', () {
       const settings = GenerationSettings();
-      expect(settings.temperature, 0.7);
-      expect(settings.topP, 1.0);
-      expect(settings.topK, 0);
+      expect(settings.temperature, 1.0);
+      expect(settings.topP, 0.95);
+      expect(settings.topK, 20);
       expect(settings.maxTokens, 4096);
       expect(settings.repeatPenalty, 1.0);
+      expect(settings.minP, 0.0);
       expect(settings.frequencyPenalty, 0.0);
       expect(settings.presencePenalty, 0.0);
     });

@@ -28,12 +28,15 @@ abstract class ApiSettings with _$ApiSettings {
       _$ApiSettingsFromJson(json);
 }
 
+/// Sampling settings of a text request. The defaults are what Qwen 3.8
+/// recommends for thinking mode, Qwen being the best model to run
+/// locally for now.
 @freezed
 abstract class GenerationSettings with _$GenerationSettings {
   const factory GenerationSettings({
-    @Default(0.7) double temperature,
-    @Default(1.0) double topP,
-    @Default(0) int topK,
+    @Default(1.0) double temperature,
+    @Default(0.95) double topP,
+    @Default(20) int topK,
     @Default(4096) int maxTokens,
     @Default(1.0) double repeatPenalty,
     @Default(0.0) double minP,

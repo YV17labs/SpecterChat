@@ -377,10 +377,15 @@ void main() {
     });
 
     test('does not include topK when 0 or repeatPenalty when 1.0', () async {
-      await createService([
-        'data: [DONE]',
-        '',
-      ]).streamChatCompletion(history: _history, systemPrompt: '').toList();
+      await createService(['data: [DONE]', ''])
+          .streamChatCompletion(
+            history: _history,
+            systemPrompt: '',
+            profile: const TextRequestProfile(
+              generation: GenerationSettings(topK: 0),
+            ),
+          )
+          .toList();
       final body = interceptor.bodies.single;
       expect(body.containsKey('top_k'), false);
       expect(body.containsKey('repeat_penalty'), false);

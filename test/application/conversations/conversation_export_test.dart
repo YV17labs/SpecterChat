@@ -84,7 +84,7 @@ void main() {
     );
     convId = await conversations.createConversation(
       settings: const ConversationSettings(
-        generation: GenerationSettings(temperature: 0.6, topK: 20),
+        generation: GenerationSettings(temperature: 0.6),
         enabledMcpServerIds: ['dg'],
       ),
     );
@@ -308,7 +308,7 @@ void main() {
     final current = doc['currentSettings'] as Map<String, dynamic>;
     expect(current['baseUrl'], 'http://studio.local:11434/v1');
     expect(current['selectedModel'], 'qwen3.8:27b-mlx');
-    expect((current['generation'] as Map)['topK'], 20);
+    expect((current['generation'] as Map)['temperature'], 0.6);
     expect(current['mcpServers'], [
       {
         'id': 'dg',

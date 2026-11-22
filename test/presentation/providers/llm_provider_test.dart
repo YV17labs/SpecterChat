@@ -38,6 +38,18 @@ void main() {
     expect((profile as TextRequestProfile).generation.temperature, 0.2);
   });
 
+  test('the budget is made against the window the server reports', () async {
+    llm.serverContextLength = (published: true, tokens: 65536);
+    container
+        .read(settingsProvider.notifier)
+        .updateApi(
+          const ApiSettings(selectedModel: 'qwen', contextLength: 8192),
+        );
+    container.read(modelCatalogProvider);
+    await pumpEventQueue(times: 4);
+    expect(container.read(contextBudgetProvider).contextLength, 65536);
+  });
+
   test('an image model yields the effective image options', () async {
     catalog.stored = const {'img': ImageModelInfo()};
     container.read(modelCatalogProvider);

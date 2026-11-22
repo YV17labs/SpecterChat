@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../application/chat/context_budget.dart';
+import '../../domain/models/app_settings.dart';
 import '../../domain/models/request_profile.dart';
 import '../../domain/services/i_llm_service.dart';
 import '../../infrastructure/llm/llm_service.dart';
@@ -12,8 +13,18 @@ import 'settings_provider.dart';
 /// connection settings change — sampling and image options travel with
 /// each request as a [RequestProfile] (see [requestProfileProvider]).
 final llmServiceProvider = Provider<ILlmService>((ref) {
-  final api = ref.watch(settingsProvider.select((s) => s.api));
-  return LlmService.fromSettings(apiSettings: api);
+  final (baseUrl, apiKey, model) = ref.watch(
+    settingsProvider.select(
+      (s) => (s.api.baseUrl, s.api.apiKey, s.api.selectedModel),
+    ),
+  );
+  return LlmService.fromSettings(
+    apiSettings: ApiSettings(
+      baseUrl: baseUrl,
+      apiKey: apiKey,
+      selectedModel: model,
+    ),
+  );
 });
 
 /// What the next send carries besides the messages: the effective
@@ -45,7 +56,7 @@ final contextBudgetProvider = Provider<ContextBudget>((ref) {
   }
   final settings = ref.watch(effectiveSettingsProvider);
   return ContextBudget(
-    contextLength: settings.contextLength,
+    contextLength: ref.watch(contextLengthProvider).tokens,
     answerTokens: settings.generation.maxTokens,
     imageLimit: settings.imageHistoryLimit,
   );

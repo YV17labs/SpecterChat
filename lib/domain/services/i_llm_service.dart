@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import '../chat_session_state.dart' show GenerationProgress;
 import '../models/app_settings.dart';
+import '../models/context_length.dart';
 import '../models/message.dart';
 import '../models/model_info.dart';
 import '../models/request_profile.dart';
@@ -110,6 +111,10 @@ abstract interface class ILlmService {
   /// The server's model list, sorted by id. Image-generation servers
   /// describe themselves in [ModelInfo.image].
   Future<List<ModelInfo>> fetchModels();
+
+  /// What the server says of the window it runs [model] with. Never
+  /// throws.
+  Future<ServerContextLength> fetchContextLength();
 
   /// One assistant turn as a stream of events. [profile] decides what the
   /// request carries besides [history]: a text profile sends [systemPrompt]

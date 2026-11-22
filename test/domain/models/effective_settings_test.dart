@@ -6,7 +6,7 @@ import 'package:specterchat/domain/models/effective_settings.dart';
 
 void main() {
   const global = AppSettings(
-    api: ApiSettings(contextLength: 1000),
+    api: ApiSettings(imageHistoryLimit: 5),
     generation: GenerationSettings(temperature: 0.2),
     defaultSystemPrompt: 'global prompt',
   );
@@ -24,7 +24,7 @@ void main() {
   test('global() mirrors the app settings with no conversation', () {
     final e = EffectiveSettings.global(global);
     expect(e.systemPrompt, 'global prompt');
-    expect(e.contextLength, 1000);
+    expect(e.imageHistoryLimit, 5);
     expect(e.generation.temperature, 0.2);
     expect(e.enabledMcpServerIds, isEmpty);
   });
@@ -42,14 +42,14 @@ void main() {
         prompt: 'conv',
         settings: const ConversationSettings(
           systemPrompt: 'override',
-          contextLength: 42,
+          imageHistoryLimit: 2,
           generation: GenerationSettings(temperature: 1.5),
           enabledMcpServerIds: ['srv'],
         ),
       ),
     );
     expect(overridden.systemPrompt, 'override');
-    expect(overridden.contextLength, 42);
+    expect(overridden.imageHistoryLimit, 2);
     expect(overridden.generation.temperature, 1.5);
     expect(overridden.enabledMcpServerIds, ['srv']);
   });

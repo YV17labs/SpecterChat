@@ -42,7 +42,9 @@ lib/
                          message_stats (GenerationStats / ToolCallStats:
                          what a message was produced with and measured at),
                          request_context (the system prompt as sent and the
-                         tool definitions a request carried)
+                         tool definitions a request carried),
+                         context_length (ContextLength: the window and
+                         whether the server reported it)
     repositories/      — i_conversation_repository, i_message_repository,
                          i_attachment_repository, i_settings_store,
                          i_model_catalog_store
@@ -78,7 +80,9 @@ lib/
                          block as a DescribedImage)
   infrastructure/      — Implementations of domain contracts.
     llm/               — LlmService (Dio), OpenAiCodec (wire format incl.
-                         the per-profile request body), SseThinkSplitter
+                         the per-profile request body), SseThinkSplitter,
+                         server_context_length (where a server publishes
+                         its window: Ollama's /api/ps)
     mcp/               — McpService (mcp_dart), vendored transport
     persistence/       — AppDatabase (schema + migrations only),
                          ConversationRepository, MessageRepository,
@@ -95,8 +99,10 @@ lib/
                          McpConnectionController (runtime MCP state),
                          ConversationSettingsNotifier (optimistic mirror;
                          the debounced write lives in ConversationActions),
-                         ModelCatalogNotifier (owns the /models fetch and
-                         the persisted image-model cache), ComposerNotifier
+                         ModelCatalogNotifier (owns the /models fetch, the
+                         persisted image-model cache and the windows
+                         servers report; contextLengthProvider),
+                         ComposerNotifier
                          (pending images per conversation), image service
                          providers, requestProfileProvider,
                          conversationExporterProvider
@@ -132,7 +138,8 @@ Rules that keep it that way:
   for what the server reports about its models: that is a cache, kept in
   `IModelCatalogStore` under its own key, never in `AppSettings`.
 - **Per-request settings travel with the request.** `LlmService` holds
-  only the connection; sampling parameters or image options arrive as a
+  only the connection (`llmServiceProvider` is built from base URL, key
+  and model alone); sampling parameters or image options arrive as a
   `RequestProfile` in `ChatSessionDeps` (resolved by
   `requestProfileProvider`). Moving a slider must not rebuild the HTTP
   client. A new kind of backend is a new profile case in
@@ -506,8 +513,30 @@ only `profile.imageIdsSent(history)`, so a picture the model will not see
 is not read from disk either — every image of the history for a chat,
 the one or two it works from for an Images API turn.
 
-- **The window is `AppSettings.contextLength`**, overridable per
-  conversation, and the prompt gets it less the answer
+- **The window is the server's, read from the server.** The OpenAI API
+  cannot carry one: no field sets it, and Ollama's `/v1` ignores
+  `options.num_ctx` (checked on Ollama 0.40.17, which picks the window
+  for the machine's memory: 32768 on 37 GiB of VRAM). A count made
+  against any other number is wrong, so the app reads the window where
+  the server publishes it (`server_context_length.dart`: Ollama's
+  `/api/ps`, which lists a model once it is loaded). `ChatSession` reads
+  it once per send, after the first answer and while the tools run, and
+  weighs the rest of the send against it (`ContextBudget
+  .withContextLength`) — the deps are resolved once per send, so nothing
+  else would reach its tool rounds. It hands what it read to
+  `ChatSessionDeps.onServerContextLength`, bound to that send's base URL
+  and model, which `ModelCatalogNotifier.keepContextLength` keeps per
+  base URL and model in `IModelCatalogStore`: the window holds at the
+  next launch, before the model is loaded again. `/models` refreshes
+  read it too; an image model is never asked. `contextLengthProvider`
+  is the one source for the budget, the gauge, the panel and the export
+  (`contextLengthReported`). The panel shows a reported window as text;
+  a server that publishes windows but has not loaded the model yet
+  (`contextLengthPublishedProvider`) gets "read once loaded"; only a
+  server that publishes none leaves `AppSettings.contextLength`, typed
+  in. There is no per-conversation window, and a `contextLength` an
+  earlier build stored on a conversation is ignored.
+- **The prompt gets the window less the answer**
   (`GenerationSettings.maxTokens`) less a tenth — the same buffer
   Roo-Code keeps, here absorbing the fact that nothing is measured.
 - **Nothing is measured, because there is nothing to ask.** The app
@@ -789,9 +818,11 @@ backend picker or prompt-rewriting switch. Unknown keys in `generation`
 ignored on load.
 
 ## Key Architecture Decisions
-- OpenAI-compatible API only — no Anthropic/Claude API. The wire format is
-  confined to `infrastructure/llm/openai_codec.dart`; `ILlmService` takes
-  domain `Message`s
+- OpenAI-compatible API only — no Anthropic/Claude API, nothing specific
+  to one server for chatting (not Ollama's native API). The wire format
+  is confined to `infrastructure/llm/openai_codec.dart`; `ILlmService`
+  takes domain `Message`s. The one thing read beside it is the context
+  window (`server_context_length.dart`), which the API cannot carry
 - MCP via Streamable HTTP transport only (no stdio)
 - Image handling is critical: MCP ImageContent must be displayed AND
   forwarded to the model as base64 image_url content blocks

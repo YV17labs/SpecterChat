@@ -10,6 +10,7 @@ import 'package:specterchat/core/id_gen.dart';
 import 'package:specterchat/core/image_mime.dart';
 import 'package:specterchat/domain/models/annotation.dart';
 import 'package:specterchat/domain/models/app_settings.dart';
+import 'package:specterchat/domain/models/context_length.dart';
 import 'package:specterchat/domain/models/conversation.dart';
 import 'package:specterchat/domain/models/conversation_settings.dart';
 import 'package:specterchat/domain/models/mcp_server_state.dart';
@@ -274,6 +275,7 @@ class InMemorySettingsStore implements ISettingsStore {
 class InMemoryModelCatalogStore implements IModelCatalogStore {
   Map<String, ImageModelInfo> stored;
   int saves = 0;
+  ContextLengthsByServer storedContextLengths = const {};
 
   InMemoryModelCatalogStore([this.stored = const {}]);
 
@@ -284,6 +286,15 @@ class InMemoryModelCatalogStore implements IModelCatalogStore {
   Future<void> save(Map<String, ImageModelInfo> imageModels) async {
     stored = imageModels;
     saves++;
+  }
+
+  @override
+  Future<ContextLengthsByServer> loadContextLengths() async =>
+      storedContextLengths;
+
+  @override
+  Future<void> saveContextLengths(ContextLengthsByServer lengths) async {
+    storedContextLengths = lengths;
   }
 }
 
@@ -484,6 +495,17 @@ class FakeLlmService implements ILlmService {
     return models;
   }
 
+  /// What [fetchContextLength] reports: a server that publishes no window,
+  /// unless a test says otherwise.
+  ServerContextLength serverContextLength = (published: false, tokens: null);
+  int fetchContextLengthCalls = 0;
+
+  @override
+  Future<ServerContextLength> fetchContextLength() async {
+    fetchContextLengthCalls++;
+    return serverContextLength;
+  }
+
   @override
   Stream<StreamEvent> streamChatCompletion({
     required List<Message> history,
@@ -628,6 +650,7 @@ ChatSessionDeps depsWith({
   RequestProfile profile = const TextRequestProfile(),
   ContextBudget budget = const ContextBudget.unlimited(),
   LlmHookRegistry hooks = const LlmHookRegistry.none(),
+  void Function(ServerContextLength report)? onServerContextLength,
 }) => ChatSessionDeps(
   llm: llm,
   mcpService: mcpService ?? FakeMcpService(),
@@ -640,4 +663,5 @@ ChatSessionDeps depsWith({
   profile: profile,
   budget: budget,
   hooks: hooks,
+  onServerContextLength: onServerContextLength,
 );

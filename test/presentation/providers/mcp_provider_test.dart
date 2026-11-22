@@ -24,7 +24,6 @@ EffectiveSettings _effective(List<String> enabledIds) => EffectiveSettings(
   systemPrompt: '',
   generation: const GenerationSettings(),
   image: const ImageSettings(),
-  contextLength: 32768,
   imageHistoryLimit: 0,
   enabledMcpServerIds: enabledIds,
 );

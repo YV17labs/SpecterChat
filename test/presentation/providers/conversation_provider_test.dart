@@ -99,20 +99,23 @@ void main() {
         c.listen(provider, (_, _) {});
         final n = c.read(provider.notifier);
 
-        n.update((s) => s.copyWith(contextLength: 10));
-        n.update((s) => s.copyWith(contextLength: 20));
+        n.update((s) => s.copyWith(imageHistoryLimit: 10));
+        n.update((s) => s.copyWith(imageHistoryLimit: 20));
         // Starts from the persisted settings; visible before the write lands.
         expect(
           c.read(provider),
           const ConversationSettings(
             systemPrompt: 'keep me',
-            contextLength: 20,
+            imageHistoryLimit: 20,
           ),
         );
-        expect(harness.conversations.rows[id]!.settings!.contextLength, isNull);
+        expect(
+          harness.conversations.rows[id]!.settings!.imageHistoryLimit,
+          isNull,
+        );
 
         await c.read(conversationActionsProvider).flushPendingSettings();
-        expect(harness.conversations.rows[id]!.settings!.contextLength, 20);
+        expect(harness.conversations.rows[id]!.settings!.imageHistoryLimit, 20);
       },
     );
   });

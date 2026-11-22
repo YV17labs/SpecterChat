@@ -1,3 +1,4 @@
+import '../../domain/models/context_length.dart';
 import '../../domain/models/request_profile.dart';
 import '../../domain/repositories/i_attachment_repository.dart';
 import '../../domain/repositories/i_conversation_repository.dart';
@@ -36,6 +37,10 @@ class ChatSessionDeps {
   /// must not change what the turn in flight was built from.
   final ContextBudget budget;
 
+  /// Takes what the server said of the window this send's model runs
+  /// with, for whoever keeps it.
+  final void Function(ServerContextLength report)? onServerContextLength;
+
   const ChatSessionDeps({
     required this.llm,
     required this.mcpService,
@@ -48,6 +53,7 @@ class ChatSessionDeps {
     this.profile = const TextRequestProfile(),
     this.budget = const ContextBudget.unlimited(),
     this.hooks = const LlmHookRegistry.none(),
+    this.onServerContextLength,
   });
 
   /// Model-specific quirks for the selected model, if any.

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme.dart';
 import '../../../domain/models/app_settings.dart';
+import '../../../domain/models/context_length.dart';
 import '../../../domain/models/conversation_settings.dart';
 import '../../../domain/models/effective_settings.dart';
 import '../../../domain/models/image_settings.dart';
@@ -20,10 +21,10 @@ import 'mcp/mcp_servers_editor.dart';
 import 'model_selector.dart';
 import 'photo_metadata_section.dart';
 
-/// Right sidebar. API connection, MCP server configuration and photo
-/// metadata are global; generation, context length and system prompt edit
-/// the selected conversation's overrides when one is selected, the global
-/// defaults otherwise.
+/// Right sidebar. API connection (context length included), MCP server
+/// configuration and photo metadata are global; generation, images kept
+/// and system prompt edit the selected conversation's overrides when one
+/// is selected, the global defaults otherwise.
 ///
 /// The middle of the panel depends on the selected model: a text LLM gets
 /// the sampling, context, system prompt and MCP sections; an image model
@@ -95,7 +96,7 @@ class _SettingsPanelState extends ConsumerState<SettingsPanel> {
     final global = ref.read(settingsProvider);
     _baseUrlController.text = global.api.baseUrl;
     _apiKeyController.text = global.api.apiKey;
-    _contextLengthController.text = effective.contextLength.toString();
+    _contextLengthController.text = global.api.contextLength.toString();
     _imageHistoryLimitController.text = effective.imageHistoryLimit.toString();
     _systemPromptController.text = effective.systemPrompt;
     _topKController.text = effective.generation.topK.toString();
@@ -128,6 +129,7 @@ class _SettingsPanelState extends ConsumerState<SettingsPanel> {
     final generation = pending?.generation ?? effective.generation;
     final image = pending?.image ?? effective.image;
     final imageModel = ref.watch(selectedImageModelProvider);
+    final contextLength = ref.watch(contextLengthProvider);
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -178,6 +180,8 @@ class _SettingsPanelState extends ConsumerState<SettingsPanel> {
             effective: effective,
             conversationId: conversationId,
             generation: generation,
+            contextLength: contextLength,
+            published: ref.watch(contextLengthPublishedProvider),
           ),
 
         const Divider(height: 32),
@@ -203,19 +207,41 @@ class _SettingsPanelState extends ConsumerState<SettingsPanel> {
     required EffectiveSettings effective,
     required String? conversationId,
     required GenerationSettings generation,
+    required ContextLength contextLength,
+    required bool published,
   }) {
+    final styles = context.specterStyles;
     return [
       const SizedBox(height: 8),
+      // The server's, the same for every conversation: typed in only when
+      // the server does not publish it.
       LabeledField(
         label: 'Context Length',
-        child: _IntField(
-          controller: _contextLengthController,
-          hint: const ApiSettings().contextLength.toString(),
-          onChanged: (v) {
-            if (v > 0) _updateContextLength(conversationId, v);
-          },
-        ),
+        child: contextLength.reported
+            ? Text(
+                '${contextLength.tokens} tokens, reported by the server',
+                style: styles.small,
+              )
+            : published
+            ? Text(
+                'Read from the server once it has loaded the model',
+                style: styles.small,
+              )
+            : _IntField(
+                controller: _contextLengthController,
+                hint: const ApiSettings().contextLength.toString(),
+                onChanged: (v) {
+                  if (v > 0) _updateContextLength(v);
+                },
+              ),
       ),
+      const SizedBox(height: 4),
+      Text(switch ((contextLength.reported, published)) {
+        (true, _) => "Change it in the server's settings.",
+        (false, true) => 'Until then, ${contextLength.tokens} is assumed.',
+        (false, false) =>
+          'Not reported by the server: enter the window it runs with.',
+      }, style: styles.caption),
       const SizedBox(height: 8),
       LabeledField(
         label: 'Images Kept',
@@ -404,18 +430,11 @@ class _SettingsPanelState extends ConsumerState<SettingsPanel> {
     }
   }
 
-  void _updateContextLength(String? conversationId, int contextLength) {
-    if (conversationId != null) {
-      _updateConversation(
-        conversationId,
-        (s) => s.copyWith(contextLength: contextLength),
-      );
-    } else {
-      final api = ref.read(settingsProvider).api;
-      ref
-          .read(settingsProvider.notifier)
-          .updateApi(api.copyWith(contextLength: contextLength));
-    }
+  void _updateContextLength(int contextLength) {
+    final api = ref.read(settingsProvider).api;
+    ref
+        .read(settingsProvider.notifier)
+        .updateApi(api.copyWith(contextLength: contextLength));
   }
 
   void _updateImageHistoryLimit(String? conversationId, int limit) {

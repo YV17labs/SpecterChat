@@ -9,12 +9,14 @@ import '../../core/app_info.dart';
 import '../../core/image_mime.dart';
 import '../../domain/chat_session_state.dart' show GenerationProgress;
 import '../../domain/models/app_settings.dart';
+import '../../domain/models/context_length.dart';
 import '../../domain/models/message.dart';
 import '../../domain/models/model_info.dart';
 import '../../domain/models/request_profile.dart';
 import '../../domain/services/cancellation_token.dart';
 import '../../domain/services/i_llm_service.dart';
 import 'openai_codec.dart';
+import 'server_context_length.dart';
 import 'sse_think_splitter.dart';
 
 final _log = Logger('LlmService');
@@ -36,6 +38,15 @@ class LlmService implements ILlmService {
   /// with nothing to say meanwhile — a server that does not stream sends
   /// its first byte once it is drawn. Stop ends a turn that hangs.
   static const _imagesReceiveTimeout = Duration(minutes: 30);
+
+  /// How long the server may take to say its window, connecting included.
+  /// It answers from memory; the next request of a send may wait on it.
+  static const _contextLengthTimeout = Duration(seconds: 5);
+
+  static const ServerContextLength _unpublished = (
+    published: false,
+    tokens: null,
+  );
 
   LlmService({
     required Dio dio,
@@ -95,6 +106,23 @@ class LlmService implements ILlmService {
     } on DioException catch (e) {
       _log.warning('Failed to fetch models', e);
       throw LlmException('Failed to fetch models: ${e.message}');
+    }
+  }
+
+  @override
+  Future<ServerContextLength> fetchContextLength() async {
+    final uri = runningModelsUri(_dio.options.baseUrl);
+    if (uri == null) return _unpublished;
+    try {
+      // Same origin as the API, so the API key may go along.
+      final response = await _dio
+          .getUri<Object>(uri)
+          .timeout(_contextLengthTimeout);
+      return readRunningModels(response.data, model);
+    } catch (e) {
+      // Most servers publish no window: not an error.
+      _log.fine('No context length at $uri: $e');
+      return _unpublished;
     }
   }
 

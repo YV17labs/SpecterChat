@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:specterchat/domain/models/app_settings.dart';
+import 'package:specterchat/domain/models/context_length.dart';
 import 'package:specterchat/presentation/providers/conversation_provider.dart';
 import 'package:specterchat/presentation/providers/settings_provider.dart';
 import 'package:specterchat/presentation/ui/sidebar_right/settings_panel.dart';
@@ -120,5 +122,62 @@ void main() {
       (await harness.settingsStore.load())?.photoMetadata.keepOriginal,
       isFalse,
     );
+  });
+
+  group('Context Length', () {
+    Finder field() => find.descendant(
+      of: find.widgetWithText(LabeledField, 'Context Length'),
+      matching: find.byType(TextField),
+    );
+
+    Future<ProviderContainer> pumpPanel(
+      WidgetTester tester,
+      ServerContextLength server,
+    ) async {
+      final harness = TestHarness()
+        ..settingsStore.stored = const AppSettings(
+          api: ApiSettings(selectedModel: 'qwen'),
+        )
+        ..llm.serverContextLength = server;
+      final container = await pumpApp(
+        tester,
+        const SizedBox(width: 320, child: SettingsPanel()),
+        harness: harness,
+      );
+      await tester.pumpAndSettle();
+      return container;
+    }
+
+    testWidgets('the window the server reports, not editable', (tester) async {
+      await pumpPanel(tester, (published: true, tokens: 65536));
+      expect(find.text('65536 tokens, reported by the server'), findsOneWidget);
+      expect(find.text("Change it in the server's settings."), findsOneWidget);
+      expect(field(), findsNothing);
+    });
+
+    testWidgets('read once a server that publishes it has loaded the model', (
+      tester,
+    ) async {
+      await pumpPanel(tester, (published: true, tokens: null));
+      expect(
+        find.text('Read from the server once it has loaded the model'),
+        findsOneWidget,
+      );
+      expect(find.text('Until then, 32768 is assumed.'), findsOneWidget);
+      expect(field(), findsNothing);
+    });
+
+    testWidgets('typed in when the server publishes none', (tester) async {
+      final container = await pumpPanel(tester, (
+        published: false,
+        tokens: null,
+      ));
+      expect(
+        find.text('Not reported by the server: enter the window it runs with.'),
+        findsOneWidget,
+      );
+      await tester.enterText(field(), '8192');
+      expect(container.read(settingsProvider).api.contextLength, 8192);
+    });
   });
 }

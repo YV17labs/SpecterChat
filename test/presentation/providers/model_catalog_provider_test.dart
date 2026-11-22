@@ -124,4 +124,106 @@ void main() {
     expect(container.read(modelCatalogProvider).models.value, [_imageModel]);
     expect(llm.fetchModelsCalls, 2);
   });
+
+  group('context length', () {
+    const qwen = AppSettings(api: ApiSettings(selectedModel: 'qwen'));
+
+    Future<void> launch() async {
+      container.read(modelCatalogProvider);
+      await pumpEventQueue(times: 4);
+    }
+
+    test('the window the server reports is the one counted', () async {
+      settingsStore.stored = qwen;
+      llm.serverContextLength = (published: true, tokens: 65536);
+      await launch();
+      expect(container.read(contextLengthProvider), (
+        tokens: 65536,
+        reported: true,
+      ));
+      expect(store.storedContextLengths, {
+        kDefaultBaseUrl: {'qwen': 65536},
+      });
+    });
+
+    test('a server that publishes none leaves the setting', () async {
+      settingsStore.stored = const AppSettings(
+        api: ApiSettings(selectedModel: 'qwen', contextLength: 8192),
+      );
+      await launch();
+      expect(container.read(contextLengthProvider), (
+        tokens: 8192,
+        reported: false,
+      ));
+      expect(container.read(contextLengthPublishedProvider), isFalse);
+      expect(store.storedContextLengths, isEmpty);
+    });
+
+    test(
+      'a server that publishes its windows, before it loads the model',
+      () async {
+        settingsStore.stored = qwen;
+        llm.serverContextLength = (published: true, tokens: null);
+        await launch();
+        expect(container.read(contextLengthProvider).reported, isFalse);
+        expect(container.read(contextLengthPublishedProvider), isTrue);
+      },
+    );
+
+    test('what it said last stands until it says again', () async {
+      settingsStore.stored = qwen;
+      store.storedContextLengths = {
+        kDefaultBaseUrl: {'qwen': 4096},
+      };
+      llm.serverContextLength = (published: true, tokens: null);
+      await launch();
+      expect(container.read(contextLengthProvider), (
+        tokens: 4096,
+        reported: true,
+      ));
+
+      // A chat answered since, the model loaded with another window.
+      await container
+          .read(modelCatalogProvider.notifier)
+          .keepContextLength(
+            baseUrl: kDefaultBaseUrl,
+            model: 'qwen',
+            report: (published: true, tokens: 65536),
+          );
+      expect(container.read(contextLengthProvider).tokens, 65536);
+      expect(store.storedContextLengths, {
+        kDefaultBaseUrl: {'qwen': 65536},
+      });
+    });
+
+    test('kept under the server and model that answered', () async {
+      settingsStore.stored = qwen;
+      await launch();
+      await container
+          .read(modelCatalogProvider.notifier)
+          .keepContextLength(
+            baseUrl: 'http://elsewhere:11434/v1',
+            model: 'gemma',
+            report: (published: true, tokens: 4096),
+          );
+      // Not this server's, nor this model's.
+      expect(container.read(contextLengthProvider), (
+        tokens: const ApiSettings().contextLength,
+        reported: false,
+      ));
+      expect(store.storedContextLengths, {
+        'http://elsewhere:11434/v1': {'gemma': 4096},
+      });
+    });
+
+    test('an image model is not asked', () async {
+      settingsStore.stored = const AppSettings(
+        api: ApiSettings(selectedModel: 'img'),
+      );
+      store.stored = const {'img': _image};
+      llm.models = const [_imageModel];
+      await launch();
+      expect(llm.fetchContextLengthCalls, 0);
+    });
+  });
 }

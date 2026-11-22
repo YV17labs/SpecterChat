@@ -9,6 +9,9 @@ part 'conversation_settings.g.dart';
 /// Per-conversation settings overrides.
 ///
 /// Every field is nullable — `null` means "inherit from global [AppSettings]".
+/// The context window is not one of them: it is the server's, the same for
+/// every conversation (a `contextLength` stored by an earlier build is
+/// ignored on load).
 @freezed
 abstract class ConversationSettings with _$ConversationSettings {
   const factory ConversationSettings({
@@ -17,7 +20,6 @@ abstract class ConversationSettings with _$ConversationSettings {
 
     /// Image-model options; `null` inherits the global [AppSettings.image].
     ImageSettings? image,
-    int? contextLength,
 
     /// Images kept from the history; `null` inherits the global
     /// [ApiSettings.imageHistoryLimit], `0` sends every one of them.

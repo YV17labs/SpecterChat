@@ -84,6 +84,10 @@ class ChatSession {
   // Per-send state. Reset at the start of every top-level send.
   CancellationToken? _cancellation;
   Future<void>? _inFlight;
+
+  /// The window the server said it runs the model with, read once per send
+  /// after its first answer: the rest of the send is weighed against it.
+  Future<int?>? _serverWindow;
   final StreamAccumulator _accumulator = StreamAccumulator();
   StreamingPersister? _persister;
 
@@ -166,6 +170,7 @@ class ChatSession {
     List<DescribedImage> images,
     ChatSessionDeps deps,
   ) async {
+    _serverWindow = null;
     try {
       await _saveUserMessage(deps, userText, images);
       _cancellation = CancellationToken();
@@ -217,7 +222,11 @@ class ChatSession {
   }) async {
     if (_isCancelled) return;
     final stored = await deps.messages.getMessages(conversationId);
-    final trimmed = trimHistory(stored, deps.budget);
+    final window = _serverWindow == null ? null : await _serverWindow;
+    final trimmed = trimHistory(
+      stored,
+      window == null ? deps.budget : deps.budget.withContextLength(window),
+    );
     final history = trimmed.history;
     // Only what this request sends: a chat carries every image of the
     // history, an Images API turn the one or two it works from.
@@ -380,6 +389,10 @@ class ChatSession {
           .ignore();
     }
 
+    // Once per send, the model loaded now: read while the tools run, for
+    // the rest of the send.
+    _serverWindow ??= _readServerWindow(deps);
+
     if (_isCancelled) return;
 
     if (analysis.shouldRunTools) {
@@ -452,6 +465,19 @@ class ChatSession {
     );
     // The model may be asked to edit its own output on the next turn.
     _imageBytes[attachmentId] = (bytes: bytes, mimeType: mimeType);
+  }
+
+  /// The window the server runs [deps]' text model with, handed on to
+  /// [ChatSessionDeps.onServerContextLength]; `null` when it does not say.
+  Future<int?> _readServerWindow(ChatSessionDeps deps) async {
+    if (deps.profile is! TextRequestProfile) return null;
+    final report = await deps.llm.fetchContextLength();
+    try {
+      deps.onServerContextLength?.call(report);
+    } catch (e, st) {
+      _log.warning("Keeping the server's window failed", e, st);
+    }
+    return report.tokens;
   }
 
   Future<void> _continueWithToolResults(ChatSessionDeps deps) async {

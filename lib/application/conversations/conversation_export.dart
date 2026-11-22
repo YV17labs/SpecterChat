@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:intl/intl.dart';
 
 import '../../domain/models/app_settings.dart';
+import '../../domain/models/context_length.dart';
 import '../../domain/models/conversation.dart';
 import '../../domain/models/effective_settings.dart';
 import '../../domain/models/message.dart';
@@ -48,12 +49,13 @@ class ConversationExporter {
 
   /// Asks where to save [conversationId]'s export, then builds and writes
   /// it — the history and its images are loaded only once a place was
-  /// chosen. [settings]
-  /// are the current global ones. `false` when the user cancelled or the
-  /// conversation no longer exists.
+  /// chosen. [settings] are the current global ones, [contextLength] the
+  /// window requests are weighed against now. `false` when the user
+  /// cancelled or the conversation no longer exists.
   Future<bool> export(
     String conversationId, {
     required AppSettings settings,
+    required ContextLength contextLength,
   }) async {
     final conversation = await _conversations.getConversation(conversationId);
     if (conversation == null) return false;
@@ -75,6 +77,7 @@ class ConversationExporter {
             for (final m in messages) ...m.imageAttachmentIds(),
           }),
           settings: settings,
+          contextLength: contextLength,
           exportedAt: now,
           app: _app,
         );
@@ -111,6 +114,7 @@ Map<String, dynamic> buildConversationExport({
   required Conversation conversation,
   required List<Message> messages,
   required AppSettings settings,
+  required ContextLength contextLength,
   required DateTime exportedAt,
   Map<String, RequestContext> requestContexts = const {},
   ImageBytesMap images = const {},
@@ -133,7 +137,9 @@ Map<String, dynamic> buildConversationExport({
     'currentSettings': {
       'baseUrl': settings.api.baseUrl,
       'selectedModel': settings.api.selectedModel,
-      'contextLength': effective.contextLength,
+      // The window as the server reported it, else as the user set it.
+      'contextLength': contextLength.tokens,
+      'contextLengthReported': contextLength.reported,
       'systemPrompt': effective.systemPrompt,
       'generation': effective.generation.toJson(),
       'image': effective.image.toJson(),

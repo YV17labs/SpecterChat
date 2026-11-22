@@ -163,8 +163,18 @@ void main() {
     }
   });
 
+  // What the server said, not the 131072 the user once typed.
+  const reported = (tokens: 65536, reported: true);
+
   Future<Map<String, dynamic>> exported() async {
-    expect(await exporter.export(convId, settings: settings), isTrue);
+    expect(
+      await exporter.export(
+        convId,
+        settings: settings,
+        contextLength: reported,
+      ),
+      isTrue,
+    );
     return jsonDecode(utf8.decode(files.saved.single.bytes))
         as Map<String, dynamic>;
   }
@@ -308,6 +318,8 @@ void main() {
     final current = doc['currentSettings'] as Map<String, dynamic>;
     expect(current['baseUrl'], 'http://studio.local:11434/v1');
     expect(current['selectedModel'], 'qwen3.8:27b-mlx');
+    expect(current['contextLength'], 65536);
+    expect(current['contextLengthReported'], isTrue);
     expect((current['generation'] as Map)['temperature'], 0.6);
     expect(current['mcpServers'], [
       {
@@ -324,12 +336,26 @@ void main() {
 
   test('a cancelled dialog writes nothing', () async {
     files.cancel = true;
-    expect(await exporter.export(convId, settings: settings), isFalse);
+    expect(
+      await exporter.export(
+        convId,
+        settings: settings,
+        contextLength: reported,
+      ),
+      isFalse,
+    );
     expect(files.saved, isEmpty);
   });
 
   test('a deleted conversation is not exported', () async {
-    expect(await exporter.export('gone', settings: settings), isFalse);
+    expect(
+      await exporter.export(
+        'gone',
+        settings: settings,
+        contextLength: reported,
+      ),
+      isFalse,
+    );
     expect(files.saved, isEmpty);
   });
 
@@ -343,6 +369,7 @@ void main() {
         ]),
       ],
       settings: settings,
+      contextLength: reported,
       exportedAt: exportedAt,
     );
     expect(

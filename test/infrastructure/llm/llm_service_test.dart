@@ -86,6 +86,38 @@ void main() {
     });
   });
 
+  group('LlmService.fetchContextLength', () {
+    test('reads the window the server loaded the model with', () async {
+      dioAdapter.onGet(
+        'http://test.local/api/ps',
+        (server) => server.reply(200, {
+          'models': [
+            {
+              'name': 'test-model',
+              'model': 'test-model',
+              'context_length': 32768,
+            },
+          ],
+        }),
+      );
+      expect(await service.fetchContextLength(), (
+        published: true,
+        tokens: 32768,
+      ));
+    });
+
+    test('null from a server that publishes none', () async {
+      dioAdapter.onGet(
+        'http://test.local/api/ps',
+        (server) => server.reply(404, {'error': 'not found'}),
+      );
+      expect(await service.fetchContextLength(), (
+        published: false,
+        tokens: null,
+      ));
+    });
+  });
+
   group('LlmService.fromSettings', () {
     test('creates a working service', () {
       final svc = LlmService.fromSettings(

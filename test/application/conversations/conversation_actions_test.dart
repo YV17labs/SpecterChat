@@ -34,7 +34,7 @@ void main() {
   });
 
   test('fork inherits prompt and settings but not messages', () async {
-    const settings = ConversationSettings(contextLength: 8192);
+    const settings = ConversationSettings(imageHistoryLimit: 3);
     final source = await conversations.createConversation(
       systemPrompt: 'P',
       settings: settings,
@@ -51,8 +51,8 @@ void main() {
   });
 
   group('updateSettings', () {
-    const a = ConversationSettings(contextLength: 1);
-    const b = ConversationSettings(contextLength: 2);
+    const a = ConversationSettings(imageHistoryLimit: 1);
+    const b = ConversationSettings(imageHistoryLimit: 2);
 
     test(
       'coalesces successive edits into one write after the debounce',

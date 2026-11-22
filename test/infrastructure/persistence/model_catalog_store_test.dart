@@ -46,6 +46,25 @@ void main() {
     expect(loaded['next']!.api, ImageApi.chatGeneration);
   });
 
+  test('the windows servers reported round-trip under their own key', () async {
+    SharedPreferences.setMockInitialValues({});
+    expect(await store.loadContextLengths(), isEmpty);
+    const lengths = {
+      'http://localhost:11434/v1': {'qwen3.8:27b': 32768, 'gemma4:12b': 8192},
+    };
+    await store.saveContextLengths(lengths);
+    expect(await store.loadContextLengths(), lengths);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getKeys(), {'model_catalog.context_lengths'});
+  });
+
+  test('mis-shaped windows are ignored', () async {
+    SharedPreferences.setMockInitialValues({
+      'model_catalog.context_lengths': '{"http://x/v1": 42}',
+    });
+    expect(await store.loadContextLengths(), isEmpty);
+  });
+
   test('corrupted or mis-shaped JSON is ignored', () async {
     SharedPreferences.setMockInitialValues({
       'model_catalog.image_models': '{not json',

@@ -7,6 +7,7 @@ import 'chat_input_provider.dart';
 import 'chat_provider.dart';
 import 'conversation_export_provider.dart';
 import 'database_provider.dart';
+import 'model_catalog_provider.dart';
 import 'settings_provider.dart';
 
 /// How many messages the UI keeps in memory by default for the active
@@ -73,7 +74,11 @@ class ConversationController extends Notifier<String?> {
   /// the user cancelled.
   Future<bool> export(String id) => ref
       .read(conversationExporterProvider)
-      .export(id, settings: ref.read(settingsProvider));
+      .export(
+        id,
+        settings: ref.read(settingsProvider),
+        contextLength: ref.read(contextLengthProvider),
+      );
 
   Future<void> delete(String id) async {
     if (state == id) state = null;

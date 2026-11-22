@@ -5,7 +5,7 @@ import '../../../application/chat/chat_session.dart';
 import '../../../core/theme.dart';
 import '../../../domain/chat_session_state.dart';
 import '../../providers/conversation_provider.dart';
-import '../../providers/effective_settings_provider.dart';
+import '../../providers/model_catalog_provider.dart';
 import '../widgets/measure_text.dart';
 
 /// Conversation title and context-usage gauge.
@@ -20,7 +20,7 @@ class ChatHeader extends ConsumerWidget {
       selectedConversationProvider.select((c) => c?.title),
     );
     final contextLength = ref.watch(
-      effectiveSettingsProvider.select((s) => s.contextLength),
+      contextLengthProvider.select((c) => c.tokens),
     );
 
     return Container(

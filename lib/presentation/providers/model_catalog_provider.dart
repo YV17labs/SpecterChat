@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../domain/models/context_length.dart';
 import '../../domain/models/model_info.dart';
 import '../../domain/repositories/i_model_catalog_store.dart';
 import '../../infrastructure/persistence/shared_preferences_model_catalog_store.dart';
@@ -15,7 +16,7 @@ final modelCatalogStoreProvider = Provider<IModelCatalogStore>(
 );
 
 /// What the server lists under `/models`, plus the last known description
-/// of the image models among them.
+/// of the image models among them and of the windows models run with.
 class ModelCatalog {
   /// The live list: loading until the first fetch settles, then the
   /// result of the latest [ModelCatalogNotifier.refresh].
@@ -26,14 +27,32 @@ class ModelCatalog {
   /// and survives a server that is temporarily down.
   final Map<String, ImageModelInfo> imageModels;
 
-  const ModelCatalog({required this.models, required this.imageModels});
+  /// The window each server last said it runs each model with. Persisted:
+  /// a server says it only once it has loaded the model, and the counts
+  /// must be right before that.
+  final ContextLengthsByServer contextLengths;
+
+  /// Base URLs whose server last said it publishes windows, so a model it
+  /// has not loaded yet will have its window read rather than typed in.
+  final Set<String> publishing;
+
+  const ModelCatalog({
+    required this.models,
+    required this.imageModels,
+    this.contextLengths = const {},
+    this.publishing = const {},
+  });
 
   ModelCatalog copyWith({
     AsyncValue<List<ModelInfo>>? models,
     Map<String, ImageModelInfo>? imageModels,
+    ContextLengthsByServer? contextLengths,
+    Set<String>? publishing,
   }) => ModelCatalog(
     models: models ?? this.models,
     imageModels: imageModels ?? this.imageModels,
+    contextLengths: contextLengths ?? this.contextLengths,
+    publishing: publishing ?? this.publishing,
   );
 }
 
@@ -42,7 +61,8 @@ final modelCatalogProvider =
       ModelCatalogNotifier.new,
     );
 
-/// Owns the `/models` fetch and the persisted image-model cache.
+/// Owns the `/models` fetch, the persisted image-model cache and the
+/// windows servers report ([keepContextLength]).
 ///
 /// Fetching is an action ([refresh]), not a derivation: it runs once at
 /// startup, again whenever the connection changes, and when the user asks.
@@ -76,9 +96,14 @@ class ModelCatalogNotifier extends Notifier<ModelCatalog> {
   }
 
   Future<void> _load() async {
-    final stored = await ref.read(modelCatalogStoreProvider).load();
+    final store = ref.read(modelCatalogStoreProvider);
+    final imageModels = await store.load();
+    final contextLengths = await store.loadContextLengths();
     if (!ref.mounted) return;
-    state = state.copyWith(imageModels: stored);
+    state = state.copyWith(
+      imageModels: imageModels,
+      contextLengths: contextLengths,
+    );
   }
 
   /// Fetch the model list again. Concurrent calls are fine: only the
@@ -100,8 +125,56 @@ class ModelCatalogNotifier extends Notifier<ModelCatalog> {
     if (stale()) return;
     final merged = _mergeImageModels(state.imageModels, models);
     final changed = !mapEquals(merged, state.imageModels);
-    state = ModelCatalog(models: AsyncData(models), imageModels: merged);
+    state = state.copyWith(models: AsyncData(models), imageModels: merged);
     if (changed) await ref.read(modelCatalogStoreProvider).save(merged);
+    await refreshContextLength();
+  }
+
+  /// Ask the server what it says of the selected model's window. A chat
+  /// reads it too, after its first answer (`ChatSession`).
+  Future<void> refreshContextLength() async {
+    await _loaded;
+    if (!ref.mounted) return;
+    final api = ref.read(settingsProvider).api;
+    // An image model is weighed against no window.
+    if (state.imageModels.containsKey(api.selectedModel)) return;
+    final report = await ref.read(llmServiceProvider).fetchContextLength();
+    await keepContextLength(
+      baseUrl: api.baseUrl,
+      model: api.selectedModel,
+      report: report,
+    );
+  }
+
+  /// Keep what the server at [baseUrl] said of [model]'s window. When it
+  /// gives no number, the one it gave last stands.
+  Future<void> keepContextLength({
+    required String baseUrl,
+    required String model,
+    required ServerContextLength report,
+  }) async {
+    await _loaded;
+    if (!ref.mounted) return;
+    final (:published, :tokens) = report;
+    final known = state.contextLengths;
+    final newWindow =
+        tokens != null && model.isNotEmpty && known[baseUrl]?[model] != tokens;
+    if (!newWindow && published == state.publishing.contains(baseUrl)) return;
+    final lengths = newWindow
+        ? {
+            ...known,
+            baseUrl: {...?known[baseUrl], model: tokens},
+          }
+        : known;
+    state = state.copyWith(
+      contextLengths: lengths,
+      publishing: published
+          ? {...state.publishing, baseUrl}
+          : ({...state.publishing}..remove(baseUrl)),
+    );
+    if (newWindow) {
+      await ref.read(modelCatalogStoreProvider).saveContextLengths(lengths);
+    }
   }
 
   /// Ids the server now lists as image models are added or replaced; ids
@@ -132,4 +205,29 @@ final selectedImageModelProvider = Provider<ImageModelInfo?>((ref) {
   );
   final known = ref.watch(modelCatalogProvider.select((c) => c.imageModels));
   return known[selected];
+});
+
+/// The window the selected model runs with, which every count is made
+/// against: what the server reported, else the user's setting.
+final contextLengthProvider = Provider<ContextLength>((ref) {
+  final (baseUrl, model, setting) = ref.watch(
+    settingsProvider.select(
+      (s) => (s.api.baseUrl, s.api.selectedModel, s.api.contextLength),
+    ),
+  );
+  final reported = ref.watch(
+    modelCatalogProvider.select((c) => c.contextLengths[baseUrl]?[model]),
+  );
+  return reported == null
+      ? (tokens: setting, reported: false)
+      : (tokens: reported, reported: true);
+});
+
+/// Whether the selected server publishes its windows: a model it has not
+/// loaded yet will have its window read from it, not typed in.
+final contextLengthPublishedProvider = Provider<bool>((ref) {
+  final baseUrl = ref.watch(settingsProvider.select((s) => s.api.baseUrl));
+  return ref.watch(
+    modelCatalogProvider.select((c) => c.publishing.contains(baseUrl)),
+  );
 });

@@ -9,6 +9,7 @@ import 'package:specterchat/application/llm_hooks/llm_hook_registry.dart';
 import 'package:specterchat/application/llm_hooks/qwen3.dart';
 import 'package:specterchat/domain/chat_session_state.dart';
 import 'package:specterchat/domain/models/app_settings.dart';
+import 'package:specterchat/domain/models/context_length.dart';
 import 'package:specterchat/domain/models/conversation.dart';
 import 'package:specterchat/domain/models/image_settings.dart';
 import 'package:specterchat/domain/models/message.dart';
@@ -56,6 +57,7 @@ void main() {
     ContextBudget budget = const ContextBudget.unlimited(),
     InMemoryAttachmentRepository? attachments,
     Random? random,
+    void Function(ServerContextLength report)? onServerContextLength,
   }) => ChatSession(
     conversationId: _conv,
     persistenceThrottle: const Duration(milliseconds: 5),
@@ -73,6 +75,7 @@ void main() {
       modelName: modelName,
       profile: profile,
       budget: budget,
+      onServerContextLength: onServerContextLength,
     ),
   );
 
@@ -238,6 +241,72 @@ void main() {
       expect(persisted().last.content, [
         const ContentBlock.text(text: 'Answer'),
       ]);
+    });
+  });
+
+  group("the server's window", () {
+    test('the rest of a send is weighed against the window the server '
+        'said after its first answer', () async {
+      // An earlier exchange, which the window first assumed can hold.
+      await messages.saveMessage(
+        testMessage(
+          MessageRole.user,
+          [ContentBlock.text(text: 'x' * 4000)],
+          id: '000-old',
+          conversationId: _conv,
+        ),
+      );
+      final llm = FakeLlmService.events([
+        [..._toolCall, const StreamDone()],
+        [const ContentDelta('Answer'), const StreamDone()],
+      ])..serverContextLength = (published: true, tokens: 1000);
+      final reports = <ServerContextLength>[];
+      await session(
+        llm,
+        budget: const ContextBudget(contextLength: 32768, answerTokens: 200),
+        onServerContextLength: reports.add,
+      ).sendMessage('search dart');
+
+      expect(llm.receivedHistories[0].first.id, '000-old');
+      // The tool round, weighed against what the server said: the earlier
+      // exchange no longer fits.
+      expect(
+        llm.receivedHistories[1].map((m) => m.id),
+        isNot(contains('000-old')),
+      );
+      // Read once for the send, and handed on to be kept.
+      expect(llm.fetchContextLengthCalls, 1);
+      expect(reports, [(published: true, tokens: 1000)]);
+    });
+
+    test('not read for an image model, nor after a failed request', () async {
+      final image = FakeLlmService.events([
+        [const ContentDelta('ok'), const StreamDone()],
+      ]);
+      await session(
+        image,
+        profile: const ImageRequestProfile(),
+      ).sendMessage('draw');
+      expect(image.fetchContextLengthCalls, 0);
+
+      final failed = FakeLlmService.events([
+        [const ContentDelta('partial'), const StreamError('boom')],
+      ]);
+      await session(failed).sendMessage('hi');
+      expect(failed.fetchContextLengthCalls, 0);
+    });
+
+    test('failing to keep it fails nothing', () async {
+      final s = session(
+        FakeLlmService.events([
+          [..._toolCall, const StreamDone()],
+          [const ContentDelta('ok'), const StreamDone()],
+        ])..serverContextLength = (published: true, tokens: 65536),
+        onServerContextLength: (_) => throw Exception('store gone'),
+      );
+      await s.sendMessage('search dart');
+      expect(s.state.value, isA<SessionIdle>());
+      expect(persisted().last.content, [const ContentBlock.text(text: 'ok')]);
     });
   });
 

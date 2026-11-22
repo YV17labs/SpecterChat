@@ -35,8 +35,8 @@ const double kBudgetBuffer = 0.1;
 /// says nothing about it, and can cut a tool call away from the result
 /// that answers it.
 class ContextBudget {
-  /// The model's window, as the user set it
-  /// (`AppSettings.contextLength`). Zero or less: nothing is trimmed.
+  /// The window the server runs the model with (`ContextLength`). Zero or
+  /// less: nothing is trimmed.
   final int contextLength;
 
   /// What the answer may take, and so what the prompt may not
@@ -66,6 +66,13 @@ class ContextBudget {
     : contextLength = 0,
       answerTokens = 0,
       imageLimit = 0;
+
+  /// This budget against [tokens], the window the server said.
+  ContextBudget withContextLength(int tokens) => ContextBudget(
+    contextLength: tokens,
+    answerTokens: answerTokens,
+    imageLimit: imageLimit,
+  );
 
   /// Whether nothing can be left out, whatever the history holds.
   bool get isUnlimited => contextLength <= 0 && imageLimit <= 0;

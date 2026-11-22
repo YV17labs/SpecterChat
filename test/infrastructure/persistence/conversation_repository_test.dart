@@ -43,7 +43,7 @@ void main() {
   });
 
   test('settings JSON round-trips; corrupted JSON degrades to null', () async {
-    const settings = ConversationSettings(contextLength: 123);
+    const settings = ConversationSettings(imageHistoryLimit: 123);
     final id = await repo.createConversation(settings: settings);
     expect((await repo.getConversation(id))!.settings, settings);
 

@@ -69,7 +69,7 @@ Qwen-Image 2.1 served by it.
 - **Annotation editor** — circle, box or mask a region, name the colour in the prompt, optionally attach a black-and-white mask
 - **Image settings** — mode, aspect ratio, size, steps, seed, guidance, negative prompt, transparent background; global default or per conversation
 - **Tool call display** — tool name, arguments (collapsible JSON), and results
-- **Full generation controls** — temperature, top-p, top-k, max tokens, penalties; Qwen 3.8's recommended sampling for thinking mode by default
+- **Generation controls** — temperature, top-p, max tokens, frequency and presence penalties; Qwen 3.8's recommended values for thinking mode by default
 - **Local storage** — chat history and settings persisted in SQLite
 - **Dark theme** by default
 

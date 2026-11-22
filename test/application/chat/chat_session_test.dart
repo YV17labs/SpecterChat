@@ -606,7 +606,7 @@ void main() {
         final stats = statsOf(reply);
         expect(stats.model, 'fake-model');
         expect(stats.endpoint, 'http://fake.local/v1');
-        expect(stats.generation, generation);
+        expect(stats.generation, generation.toJson());
         expect(stats.image, isNull);
         // The system prompt as sent and the tool definitions, stored once.
         final context =
@@ -749,7 +749,7 @@ void main() {
           for (final m in persisted())
             if (m.role == MessageRole.assistant && m.stats != null) statsOf(m),
         ];
-        expect([for (final t in turns) t.image!.seed], seeds);
+        expect([for (final t in turns) t.image!['seed']], seeds);
         expect(turns.last.imageApi, ImageApi.imagesEndpoint);
       });
 

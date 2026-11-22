@@ -57,7 +57,7 @@ void main() {
       GenerationStats(
         model: 'qwen3',
         endpoint: 'http://localhost:11434/v1',
-        generation: const GenerationSettings(temperature: 0.6),
+        generation: const GenerationSettings(temperature: 0.6).toJson(),
         requestContextId: 'ctx-1',
         retry: 1,
         startedAt: start,
@@ -83,7 +83,7 @@ void main() {
     clock = 30000;
     r.record(ImageDelta(bytes: Uint8List(1), mimeType: 'image/png'));
     final stats = r.finish(GenerationOutcome.completed);
-    expect(stats.image, image);
+    expect(stats.image, image.toJson());
     expect(stats.imageApi, ImageApi.chatGeneration);
     expect(stats.generation, isNull);
     expect(stats.firstAnswerMs, 30000);

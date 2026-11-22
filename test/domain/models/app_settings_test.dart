@@ -36,12 +36,21 @@ void main() {
       const settings = GenerationSettings();
       expect(settings.temperature, 1.0);
       expect(settings.topP, 0.95);
-      expect(settings.topK, 20);
       expect(settings.maxTokens, 4096);
-      expect(settings.repeatPenalty, 1.0);
-      expect(settings.minP, 0.0);
       expect(settings.frequencyPenalty, 0.0);
       expect(settings.presencePenalty, 0.0);
+    });
+
+    test('top-k, min-p and a repeat penalty saved earlier are ignored', () {
+      expect(
+        GenerationSettings.fromJson(const {
+          'temperature': 0.5,
+          'topK': 40,
+          'minP': 0.1,
+          'repeatPenalty': 1.1,
+        }),
+        const GenerationSettings(temperature: 0.5),
+      );
     });
 
     test('roundtrips through JSON', () {

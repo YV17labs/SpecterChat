@@ -642,7 +642,7 @@ GenerationStats testGenerationStats({
 }) => GenerationStats(
   model: model,
   endpoint: endpoint,
-  generation: const GenerationSettings(temperature: 0.6),
+  generation: const GenerationSettings(temperature: 0.6).toJson(),
   startedAt: startedAt ?? DateTime.utc(2026, 9, 22, 10),
   durationMs: durationMs,
   firstTokenMs: firstTokenMs,

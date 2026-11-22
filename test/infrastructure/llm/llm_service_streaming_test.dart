@@ -360,36 +360,6 @@ void main() {
 
       expect(events.whereType<ContentDelta>().length, 1);
     });
-
-    test('includes topK and repeatPenalty when non-default', () async {
-      await createService(['data: [DONE]', ''])
-          .streamChatCompletion(
-            history: _history,
-            systemPrompt: '',
-            profile: const TextRequestProfile(
-              generation: GenerationSettings(topK: 40, repeatPenalty: 1.2),
-            ),
-          )
-          .toList();
-      final body = interceptor.bodies.single;
-      expect(body['top_k'], 40);
-      expect(body['repeat_penalty'], 1.2);
-    });
-
-    test('does not include topK when 0 or repeatPenalty when 1.0', () async {
-      await createService(['data: [DONE]', ''])
-          .streamChatCompletion(
-            history: _history,
-            systemPrompt: '',
-            profile: const TextRequestProfile(
-              generation: GenerationSettings(topK: 0),
-            ),
-          )
-          .toList();
-      final body = interceptor.bodies.single;
-      expect(body.containsKey('top_k'), false);
-      expect(body.containsKey('repeat_penalty'), false);
-    });
   });
 
   group('LlmService cancellation', () {
@@ -693,7 +663,19 @@ void main() {
       ).streamChatCompletion(history: _history, systemPrompt: '').toList();
       final body = interceptor.bodies.single;
       expect(body['temperature'], const GenerationSettings().temperature);
-      expect(body.containsKey('generation'), isFalse);
+      // The OpenAI API's sampling fields and no other: no top_k, min_p
+      // or repeat_penalty, which a server sets its own way.
+      expect(body.keys.toSet(), {
+        'model',
+        'messages',
+        'stream',
+        'stream_options',
+        'temperature',
+        'top_p',
+        'max_tokens',
+        'frequency_penalty',
+        'presence_penalty',
+      });
     });
   });
 

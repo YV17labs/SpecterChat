@@ -24,8 +24,8 @@ class GenerationRecorder {
   }) : _base = GenerationStats(
          model: model,
          endpoint: endpoint,
-         generation: profile.generation,
-         image: profile.image,
+         generation: profile.generation?.toJson(),
+         image: profile.image?.toJson(),
          imageApi: profile.imageApi,
          requestContextId: requestContextId,
          retry: retry,

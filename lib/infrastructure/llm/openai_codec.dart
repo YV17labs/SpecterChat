@@ -54,12 +54,6 @@ class OpenAiCodec {
   /// profile and a new case here — unless it is asked at another endpoint
   /// altogether, like an [ImageApi.imagesEndpoint] model
   /// ([imagesRequestBody]), which `LlmService` routes by the profile.
-  ///
-  /// The text body is written for the local OpenAI-compatible servers this
-  /// app targets rather than for api.openai.com: `top_k`, `min_p` and
-  /// `repeat_penalty` are not in the OpenAI schema at all, and the token
-  /// cap goes out under its deprecated name `max_tokens` — the only one
-  /// every one of those servers reads.
   Map<String, dynamic> requestBody({
     required String model,
     required RequestProfile profile,
@@ -87,9 +81,6 @@ class OpenAiCodec {
           'max_tokens': g.maxTokens,
           'frequency_penalty': g.frequencyPenalty,
           'presence_penalty': g.presencePenalty,
-          if (g.topK > 0) 'top_k': g.topK,
-          if (g.minP > 0.0) 'min_p': g.minP,
-          if (g.repeatPenalty != 1.0) 'repeat_penalty': g.repeatPenalty,
           if (toolsApi.isNotEmpty) ...{
             'tools': toolsApi,
             'tool_choice': 'auto',

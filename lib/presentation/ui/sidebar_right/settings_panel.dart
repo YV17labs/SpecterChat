@@ -42,7 +42,6 @@ class _SettingsPanelState extends ConsumerState<SettingsPanel> {
   late final TextEditingController _baseUrlController;
   late final TextEditingController _apiKeyController;
   late final TextEditingController _systemPromptController;
-  late final TextEditingController _topKController;
   late final TextEditingController _maxTokensController;
   late final TextEditingController _contextLengthController;
   late final TextEditingController _imageHistoryLimitController;
@@ -55,9 +54,6 @@ class _SettingsPanelState extends ConsumerState<SettingsPanel> {
     _apiKeyController = TextEditingController(text: settings.api.apiKey);
     _systemPromptController = TextEditingController(
       text: settings.defaultSystemPrompt,
-    );
-    _topKController = TextEditingController(
-      text: settings.generation.topK.toString(),
     );
     _maxTokensController = TextEditingController(
       text: settings.generation.maxTokens.toString(),
@@ -82,7 +78,6 @@ class _SettingsPanelState extends ConsumerState<SettingsPanel> {
     _baseUrlController.dispose();
     _apiKeyController.dispose();
     _systemPromptController.dispose();
-    _topKController.dispose();
     _maxTokensController.dispose();
     _contextLengthController.dispose();
     _imageHistoryLimitController.dispose();
@@ -99,7 +94,6 @@ class _SettingsPanelState extends ConsumerState<SettingsPanel> {
     _contextLengthController.text = global.api.contextLength.toString();
     _imageHistoryLimitController.text = effective.imageHistoryLimit.toString();
     _systemPromptController.text = effective.systemPrompt;
-    _topKController.text = effective.generation.topK.toString();
     _maxTokensController.text = effective.generation.maxTokens.toString();
   }
 
@@ -279,16 +273,6 @@ class _SettingsPanelState extends ConsumerState<SettingsPanel> {
             _updateGeneration(conversationId, generation.copyWith(topP: v)),
       ),
       LabeledField(
-        label: 'Top-K',
-        child: _IntField(
-          controller: _topKController,
-          hint: const GenerationSettings().topK.toString(),
-          onChanged: (v) =>
-              _updateGeneration(conversationId, generation.copyWith(topK: v)),
-        ),
-      ),
-      const SizedBox(height: 8),
-      LabeledField(
         label: 'Max Tokens',
         child: _IntField(
           controller: _maxTokensController,
@@ -300,26 +284,6 @@ class _SettingsPanelState extends ConsumerState<SettingsPanel> {
         ),
       ),
       const SizedBox(height: 8),
-      SliderField(
-        label: 'Min-P',
-        value: generation.minP,
-        min: 0,
-        max: 1,
-        divisions: 20,
-        onChanged: (v) =>
-            _updateGeneration(conversationId, generation.copyWith(minP: v)),
-      ),
-      SliderField(
-        label: 'Repeat Penalty',
-        value: generation.repeatPenalty,
-        min: 1,
-        max: 2,
-        divisions: 20,
-        onChanged: (v) => _updateGeneration(
-          conversationId,
-          generation.copyWith(repeatPenalty: v),
-        ),
-      ),
       SliderField(
         label: 'Frequency Penalty',
         value: generation.frequencyPenalty,
@@ -341,6 +305,10 @@ class _SettingsPanelState extends ConsumerState<SettingsPanel> {
           conversationId,
           generation.copyWith(presencePenalty: v),
         ),
+      ),
+      Text(
+        'Top-K, Min-P and Repeat Penalty are set on the server.',
+        style: styles.caption,
       ),
 
       const Divider(height: 32),

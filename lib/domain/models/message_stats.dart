@@ -1,7 +1,5 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
-import 'app_settings.dart';
-import 'image_settings.dart';
 import 'model_info.dart';
 
 part 'message_stats.freezed.dart';
@@ -43,11 +41,14 @@ sealed class MessageStats with _$MessageStats {
     /// Base URL of the server it went to.
     @Default('') String endpoint,
 
-    /// Sampling parameters sent (text model), `null` for an image model.
-    GenerationSettings? generation,
+    /// Sampling parameters sent (text model), verbatim: a turn still says
+    /// what its request carried once a later build drops a setting. `null`
+    /// for an image model.
+    Map<String, dynamic>? generation,
 
-    /// Image options sent (image model), `null` for a text model.
-    ImageSettings? image,
+    /// Image options sent (image model), verbatim like [generation]. `null`
+    /// for a text model.
+    Map<String, dynamic>? image,
 
     /// How the image model was asked — which decides what its request
     /// carried: the conversation (Pictor) or one prompt and the images it

@@ -597,7 +597,8 @@ numbers survive restarts and later settings changes.
   `ILlmService` sends them (`llm.model` / `llm.endpoint`), the sampling
   parameters or image options actually sent (from the `RequestProfile`
   as `forTurn` resolved it — the seed drawn for an Images API turn
-  included), `imageApi` (how an image model was asked),
+  included), kept verbatim as maps so a later build's settings never
+  rewrite them, `imageApi` (how an image model was asked),
   `requestContextId`, retry number, `startedAt` (UTC, ms), `durationMs`,
   `firstTokenMs`, `firstAnswerMs` (first non-reasoning output),
   `fragments`, `promptTokens` / `completionTokens` (`null` without
@@ -847,6 +848,12 @@ ignored on load.
   is confined to `infrastructure/llm/openai_codec.dart`; `ILlmService`
   takes domain `Message`s. The one thing read beside it is the context
   window (`server_context_length.dart`), which the API cannot carry
+- Sampling is the OpenAI API's fields only (`GenerationSettings`): no
+  top_k, min_p or repeat_penalty. Ollama's `/v1` ignores them (checked on
+  0.40.17: top_k 1 and min_p 0.99 leave sampling free, repeat_penalty 100
+  changes nothing, while top_p and the frequency and presence penalties
+  apply), and every server sets them its own way; the panel says they are
+  set on the server
 - MCP via Streamable HTTP transport only (no stdio)
 - Image handling is critical: MCP ImageContent must be displayed AND
   forwarded to the model as base64 image_url content blocks

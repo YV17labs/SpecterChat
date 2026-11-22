@@ -124,6 +124,17 @@ void main() {
     );
   });
 
+  testWidgets('Generation offers the OpenAI API sampling fields only', (
+    tester,
+  ) async {
+    await pumpApp(tester, const SizedBox(width: 320, child: SettingsPanel()));
+    await tester.pumpAndSettle();
+    for (final label in ['Top-K', 'Min-P', 'Repeat Penalty']) {
+      expect(find.text(label), findsNothing, reason: label);
+    }
+    expect(find.textContaining('set on the server'), findsOneWidget);
+  });
+
   group('Context Length', () {
     Finder field() => find.descendant(
       of: find.widgetWithText(LabeledField, 'Context Length'),

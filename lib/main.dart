@@ -1,9 +1,9 @@
 import 'dart:ui';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:logging/logging.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'core/app_info.dart';
@@ -49,25 +49,27 @@ void main() async {
   // would show them and the first model list be asked of the default
   // server.
   final container = ProviderContainer();
-  await Future.wait([
+  await Future.wait<void>([
     AppInfo.init(),
-    windowManager.ensureInitialized(),
     initializeDateFormatting(),
     container.read(settingsProvider.notifier).loaded,
   ]);
 
-  const windowOptions = WindowOptions(
-    size: Size(1400, 900),
-    minimumSize: Size(1024, 640),
-    center: true,
-    title: AppInfo.name,
-    titleBarStyle: TitleBarStyle.normal,
-  );
-
-  await windowManager.waitUntilReadyToShow(windowOptions, () async {
-    await windowManager.show();
-    await windowManager.focus();
-  });
+  // The runner's window exists before the first frame (hidden until then
+  // on Windows, where nativeapi still finds it); set it up before it shows.
+  final window = WindowManager.instance.getCurrent();
+  if (window == null) {
+    _log.warning('No native window found; keeping the runner defaults');
+  } else {
+    window
+      ..title = AppInfo.name
+      ..titleBarStyle = TitleBarStyle.normal
+      ..minimumSize = const Size(1024, 640).toNative()
+      ..setSize(const Size(1400, 900).toNative(), false)
+      ..center()
+      ..show()
+      ..focus();
+  }
 
   runApp(
     UncontrolledProviderScope(container: container, child: const SpecterApp()),
@@ -83,6 +85,7 @@ class SpecterApp extends StatelessWidget {
       title: AppInfo.name,
       debugShowCheckedModeBanner: false,
       theme: SpecterTheme.darkTheme,
+      builder: legacyMaterialBridge,
       home: const AppShell(),
     );
   }

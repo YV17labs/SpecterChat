@@ -10,11 +10,10 @@ import '../chat/chat_session_manager.dart';
 /// in exactly one place.
 class ConversationActions {
   ConversationActions({
-    required IConversationRepository conversations,
-    required ChatSessionManager sessions,
+    required this._conversations,
+    required this._sessions,
     this.settingsWriteDebounce = const Duration(milliseconds: 500),
-  }) : _conversations = conversations,
-       _sessions = sessions;
+  });
 
   final IConversationRepository _conversations;
   final ChatSessionManager _sessions;

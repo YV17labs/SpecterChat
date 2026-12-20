@@ -18,10 +18,9 @@ class ConversationRepository implements IConversationRepository {
   final AppDatabase _db;
   final DateTime Function() _now;
 
-  /// [now] is the clock used for `created_at` / `updated_at` stamps —
+  /// [_now] is the clock used for `created_at` / `updated_at` stamps —
   /// injectable so tests can control recency without sleeping.
-  ConversationRepository(this._db, {DateTime Function() now = DateTime.now})
-    : _now = now;
+  ConversationRepository(this._db, {this._now = DateTime.now});
 
   /// Most recently touched first. `updated_at` has one-second precision in
   /// SQLite, so ties are broken by id (UUIDv7 — creation order).

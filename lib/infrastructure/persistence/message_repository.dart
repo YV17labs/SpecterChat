@@ -19,9 +19,8 @@ class MessageRepository implements IMessageRepository {
   final AppDatabase _db;
   final DateTime Function() _now;
 
-  /// [now] stamps `updated_at`; injectable for tests.
-  MessageRepository(this._db, {DateTime Function() now = DateTime.now})
-    : _now = now;
+  /// [_now] stamps `updated_at`; injectable for tests.
+  MessageRepository(this._db, {this._now = DateTime.now});
 
   @override
   Stream<List<model.Message>> watchMessages(

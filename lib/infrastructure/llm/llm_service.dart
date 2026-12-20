@@ -49,12 +49,10 @@ class LlmService implements ILlmService {
   );
 
   LlmService({
-    required Dio dio,
-    required ApiSettings apiSettings,
-    OpenAiCodec codec = const OpenAiCodec(),
-  }) : _dio = dio,
-       _apiSettings = apiSettings,
-       _codec = codec;
+    required this._dio,
+    required this._apiSettings,
+    this._codec = const OpenAiCodec(),
+  });
 
   /// Factory that creates a production [LlmService] with a configured [Dio].
   factory LlmService.fromSettings({required ApiSettings apiSettings}) {

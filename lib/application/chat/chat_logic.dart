@@ -24,10 +24,9 @@ class CompletionAnalysis {
   const CompletionAnalysis._({
     required this.hallucinated,
     required this.suppressed,
-    required bool hasValidToolCalls,
-    required bool isSendable,
-  }) : _hasValidToolCalls = hasValidToolCalls,
-       _isSendable = isSendable;
+    required this._hasValidToolCalls,
+    required this._isSendable,
+  });
 
   bool get keepMessage => _isSendable && !hallucinated;
   bool get shouldRunTools => _hasValidToolCalls && !hallucinated;

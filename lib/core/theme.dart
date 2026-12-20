@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Color palette extracted from the Zed editor "One Dark" theme.
 ///
@@ -378,7 +378,7 @@ class SpecterTheme {
       fontStyle: FontStyle.italic,
     );
 
-    final markdownStyleSheet = MarkdownStyleSheet.fromTheme(baseTheme).copyWith(
+    final markdownStyleSheet = _markdownStyleSheetOf(baseTheme).copyWith(
       p: baseTheme.textTheme.bodyMedium,
       code: baseTheme.textTheme.bodySmall?.copyWith(
         fontFamily: 'monospace',
@@ -443,3 +443,84 @@ class SpecterTheme {
     return baseTheme.copyWith(extensions: [specterStyles]);
   }
 }
+
+/// `MarkdownStyleSheet.fromTheme`, read from a `package:material_ui` theme.
+///
+/// flutter_markdown_plus (1.1.0) still takes the SDK's `ThemeData`, a type
+/// of its own that the app's theme is not. Its sheet holds only painting
+/// types, so the same values are set here from the app's theme; the
+/// widgets it builds read the SDK theme that `MaterialUiCompatibilityBridge`
+/// (main.dart) provides. Use `fromTheme` again once the package moves to
+/// material_ui.
+MarkdownStyleSheet _markdownStyleSheetOf(ThemeData theme) {
+  final body = theme.textTheme.bodyMedium!;
+  return MarkdownStyleSheet(
+    a: const TextStyle(color: Colors.blue),
+    p: body,
+    pPadding: EdgeInsets.zero,
+    code: body.copyWith(
+      backgroundColor: theme.cardTheme.color,
+      fontFamily: 'monospace',
+      fontSize: body.fontSize! * 0.85,
+    ),
+    h1: theme.textTheme.headlineSmall,
+    h1Padding: EdgeInsets.zero,
+    h2: theme.textTheme.titleLarge,
+    h2Padding: EdgeInsets.zero,
+    h3: theme.textTheme.titleMedium,
+    h3Padding: EdgeInsets.zero,
+    h4: theme.textTheme.bodyLarge,
+    h4Padding: EdgeInsets.zero,
+    h5: theme.textTheme.bodyLarge,
+    h5Padding: EdgeInsets.zero,
+    h6: theme.textTheme.bodyLarge,
+    h6Padding: EdgeInsets.zero,
+    em: const TextStyle(fontStyle: FontStyle.italic),
+    strong: const TextStyle(fontWeight: FontWeight.bold),
+    del: const TextStyle(decoration: TextDecoration.lineThrough),
+    blockquote: body,
+    img: body,
+    checkbox: body.copyWith(color: theme.primaryColor),
+    blockSpacing: 8,
+    listIndent: 24,
+    listBullet: body,
+    listBulletPadding: const EdgeInsets.only(right: 4),
+    tableHead: const TextStyle(fontWeight: FontWeight.w600),
+    tableBody: body,
+    tableHeadAlign: TextAlign.center,
+    tablePadding: const EdgeInsets.only(bottom: 4),
+    tableBorder: TableBorder.all(color: theme.dividerColor),
+    tableColumnWidth: const FlexColumnWidth(),
+    tableCellsPadding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+    tableCellsDecoration: const BoxDecoration(),
+    blockquotePadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+    blockquoteDecoration: BoxDecoration(
+      color: theme.colorScheme.surfaceContainerHighest,
+      borderRadius: BorderRadius.circular(3),
+      border: Border(
+        left: BorderSide(color: theme.colorScheme.primary, width: 3),
+      ),
+    ),
+    codeblockPadding: const EdgeInsets.all(8),
+    codeblockDecoration: BoxDecoration(
+      color: theme.cardTheme.color ?? theme.cardColor,
+      borderRadius: BorderRadius.circular(2),
+    ),
+    horizontalRuleDecoration: BoxDecoration(
+      border: Border(top: BorderSide(width: 5, color: theme.dividerColor)),
+    ),
+  );
+}
+
+/// `MaterialApp.builder` of the app and of the widget tests.
+///
+/// flutter_markdown_plus still builds its widgets with the SDK's Material,
+/// which looks up a theme and localizations of its own: without this they
+/// fall back to the SDK's light defaults. The bridge hands them the app's
+/// theme (colours and text styles) — material_ui's documented step for a
+/// dependency that has not moved yet. It is deprecated on purpose, as a
+/// temporary bridge: drop it once flutter_markdown_plus imports
+/// material_ui.
+Widget legacyMaterialBridge(BuildContext context, Widget? child) =>
+    // ignore: deprecated_member_use
+    MaterialUiCompatibilityBridge(child: child!);

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// One-line feedback at the bottom of the window. Does nothing once the
 /// widget that asked for it is gone — every caller is after an await.

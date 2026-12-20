@@ -4,51 +4,54 @@ publish_to: 'none'
 version: 0.8.1+16
 
 environment:
-  sdk: '^3.8.0'
-  flutter: '>=3.47.0'
+  sdk: '^3.14.0'
+  flutter: '>=3.50.0'
 
 dependencies:
   flutter:
     sdk: flutter
   # State management
-  flutter_riverpod: ^3.3.1
-  riverpod_annotation: ^4.0.2
+  flutter_riverpod: ^3.5.0
+  riverpod_annotation: ^4.0.8
   # HTTP
-  dio: ^5.9.2
+  dio: ^5.11.1
   # http: used by mcp_dart and our vendored MCP transport.
-  http: ^1.2.0
+  http: ^1.7.0
+  # Material widgets, out of the SDK since Flutter 3.50 (package:flutter/
+  # material.dart is deprecated). flutter_markdown_plus still renders with the
+  # SDK's: main.dart bridges the theme to it.
+  material_ui: ^1.14.0
   # Markdown rendering
-  flutter_markdown_plus: ^1.0.12
+  flutter_markdown_plus: ^1.1.0
   # SQLite (drift)
-  drift: ^2.31.0
-  sqlite3_flutter_libs: ^0.6.0+eol
+  drift: ^2.36.0
   # JSON serialization
   freezed_annotation: ^3.1.0
   json_annotation: ^4.12.0
   # UUID generation
-  uuid: ^4.5.3
+  uuid: ^4.7.0
   # Path utilities
-  path_provider: ^2.1.5
+  path_provider: ^2.1.7
   path: ^1.9.1
   # URL launcher
-  url_launcher: ^6.3.2
+  url_launcher: ^6.3.3
   # Window management
-  window_manager: ^0.5.1
+  window_manager: ^0.7.2
   # Logging
-  crypto: ^3.0.6
+  crypto: ^3.0.8
   logging: ^1.3.0
   # Shared preferences (simple settings)
-  shared_preferences: ^2.5.5
+  shared_preferences: ^2.5.6
   # Image clipboard (mac/win/linux) — Flutter's native Clipboard is text-only
-  pasteboard: ^0.5.0
+  pasteboard: ^0.6.2
   # MCP (Model Context Protocol) client SDK
-  mcp_dart: ^2.1.0
+  mcp_dart: ^2.4.5
   # SVG rendering — MCP server icons can be image/svg+xml data URIs,
   # which Flutter's core Image widget cannot decode.
-  flutter_svg: ^2.0.10
+  flutter_svg: ^2.5.1
   # App version/build metadata for the About section — read from the bundle
   # at runtime so the displayed version always tracks pubspec `version`.
-  package_info_plus: ^10.1.0
+  package_info_plus: ^10.2.2
   # Native desktop file dialogs (attach image, "Save as…").
   file_selector: ^1.1.0
   # Drag-and-drop of files from Finder/Explorer onto the chat panel.
@@ -62,13 +65,13 @@ dev_dependencies:
     sdk: flutter
   flutter_lints: ^6.0.0
   # Code generation
-  build_runner: ^2.4.14
-  freezed: ^4.0.1
-  json_serializable: ^6.13.0
-  riverpod_generator: ^4.0.3
-  drift_dev: ^2.31.0
+  build_runner: ^2.17.2
+  freezed: ^4.0.3
+  json_serializable: ^6.15.2
+  riverpod_generator: ^4.0.10
+  drift_dev: ^2.36.0
   # Testing
-  mocktail: ^1.0.4
+  mocktail: ^1.0.5
   http_mock_adapter: ^0.6.1
   flutter_launcher_icons: ^0.14.4
 

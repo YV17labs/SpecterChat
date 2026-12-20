@@ -26,10 +26,7 @@ final _log = Logger('ChatSessionManager');
 ///   - When the manager itself is disposed (app shutdown), every
 ///     session is disposed in turn.
 class ChatSessionManager {
-  ChatSessionManager({
-    required ChatSessionDepsResolver resolveDeps,
-    this.maxActiveSessions = 10,
-  }) : _resolveDeps = resolveDeps;
+  ChatSessionManager({required this._resolveDeps, this.maxActiveSessions = 10});
 
   final ChatSessionDepsResolver _resolveDeps;
   final int maxActiveSessions;

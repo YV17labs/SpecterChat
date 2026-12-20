@@ -30,16 +30,12 @@ class StreamingPersister {
   StreamingPersister({
     required this.messageId,
     required this.conversationId,
-    required StreamAccumulator accumulator,
-    required GenerationRecorder recorder,
-    required IMessageRepository messages,
-    required ChatLogic logic,
-    required Duration interval,
-  }) : _accumulator = accumulator,
-       _recorder = recorder,
-       _messages = messages,
-       _logic = logic,
-       _interval = interval;
+    required this._accumulator,
+    required this._recorder,
+    required this._messages,
+    required this._logic,
+    required this._interval,
+  });
 
   final String messageId;
   final String conversationId;

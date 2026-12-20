@@ -1,7 +1,7 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:specterchat/domain/models/message.dart';
 import 'package:specterchat/presentation/providers/conversation_provider.dart';
 import 'package:specterchat/presentation/ui/sidebar_left/conversation_list.dart';

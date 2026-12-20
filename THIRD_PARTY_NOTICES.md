@@ -21,7 +21,7 @@ license page (Flutter `showLicensePage`).
 | [flutter_highlight](https://pub.dev/packages/flutter_highlight) | © 2019 Rongjian Zhang |
 | [highlight](https://pub.dev/packages/highlight) | © 2019 Rongjian Zhang |
 | [drift](https://pub.dev/packages/drift) | © 2021 Simon Binder |
-| [sqlite3_flutter_libs](https://pub.dev/packages/sqlite3_flutter_libs) | © 2020 Simon Binder |
+| [sqlite3](https://pub.dev/packages/sqlite3) (bundles [SQLite](https://sqlite.org/copyright.html), public domain) | © 2020 Simon Binder |
 | [freezed_annotation](https://pub.dev/packages/freezed_annotation) | © 2020 Remi Rousselet |
 | [uuid](https://pub.dev/packages/uuid) | © 2021 Yulian Kuncheff |
 | [window_manager](https://pub.dev/packages/window_manager) | © 2022–present LiJianying |

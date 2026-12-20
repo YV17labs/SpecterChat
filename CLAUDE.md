@@ -5,7 +5,16 @@ SpecterChat is a lightweight cross-platform MCP chat client built with Flutter/D
 Desktop only — **macOS first**, then Windows and Linux.
 
 ## Tech Stack
-- **UI**: Flutter 3.47+ with Material 3
+- **UI**: Flutter 3.50+ (latest stable) with Material 3 from
+  `package:material_ui` — never `package:flutter/material.dart`, deprecated
+  since 3.50. flutter_markdown_plus still builds with the SDK's Material:
+  `legacyMaterialBridge` (`core/theme.dart`, the `MaterialApp.builder` of
+  the app and of `pumpApp`) hands it the app's theme, and
+  `_markdownStyleSheetOf` stands in for `MarkdownStyleSheet.fromTheme`.
+  Both go once the package moves to material_ui
+  (`test/core/legacy_material_bridge_test.dart` with them)
+- **Window**: window_manager's native API (`WindowManager.instance
+  .getCurrent()`), not `legacy.dart`
 - **State management**: Riverpod (StateNotifier pattern)
 - **HTTP**: Dio
 - **Database**: Drift (SQLite)
@@ -927,4 +936,5 @@ no Ollama `/api/show`, no probing request.
 - All state in Riverpod providers, persistence via Drift/SQLite
 - Lints: `analysis_options.yaml` enables strict casts/inference/raw types
   and a broad rule set; `flutter analyze` must stay at zero issues. The
-  vendored MCP transport is the only file with `ignore_for_file`
+  vendored MCP transport is the only file with `ignore_for_file`; the
+  `deprecated_member_use` ignores (the bridge and its test) are temporary

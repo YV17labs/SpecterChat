@@ -29,11 +29,9 @@ class McpClient {
 
   McpClient({
     required this.serverUrl,
-    Map<String, String> headers = const {},
-    mcp.Transport? transport,
-  }) : _headers = headers,
-       _transport = transport,
-       _client = mcp.McpClient(
+    this._headers = const {},
+    this._transport,
+  }) : _client = mcp.McpClient(
          mcp.Implementation(name: AppInfo.name, version: AppInfo.version),
        );
 

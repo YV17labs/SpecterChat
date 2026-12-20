@@ -11,7 +11,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/platform-macOS%20|%20Linux%20|%20Windows-blue" alt="Platforms">
-  <img src="https://img.shields.io/badge/flutter-%3E%3D3.47-02569B?logo=flutter" alt="Flutter">
+  <img src="https://img.shields.io/badge/flutter-%3E%3D3.50-02569B?logo=flutter" alt="Flutter">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="License">
 </p>
 
@@ -108,7 +108,20 @@ the SmartScreen prompt.
 
 ## Building from Source
 
-All platforms require the [Flutter SDK](https://docs.flutter.dev/get-started/install) **3.47+** (stable channel) with desktop support enabled. Then, on every platform:
+SpecterChat builds with the **latest stable Flutter** (3.50 or later) — the
+release workflow and the DevContainer take the current stable release too.
+Keep it current with `flutter upgrade`.
+
+- **macOS:** `brew install --cask flutter` ([Homebrew](https://brew.sh)). The
+  cask updates itself: `flutter upgrade`, not `brew upgrade`, brings the next
+  release.
+- **Windows, Linux:** follow Flutter's
+  [install guide](https://docs.flutter.dev/get-started/install) for your
+  platform (on Windows, put the SDK in a folder such as `C:\src\flutter`,
+  not under Program Files).
+
+Install your platform's toolchain (below), check it with `flutter doctor`, then,
+on every platform:
 
 ```bash
 git clone https://github.com/YV17labs/specterchat.git
@@ -132,7 +145,19 @@ exact same artifacts locally.
 
 ### macOS (primary target)
 
-Requirements: macOS 13+, Xcode 15+ with command-line tools.
+Requirements: macOS 13.5+ and Xcode 15+ (16 recommended), installed from the
+[App Store](https://apps.apple.com/app/xcode/id497799835) — the command-line
+tools alone are not enough. Once installed, point the tools at it, accept the
+licence and install its components:
+
+```bash
+sudo xcode-select -s /Applications/Xcode.app
+sudo xcodebuild -license accept
+sudo xcodebuild -runFirstLaunch
+```
+
+`flutter doctor` may still list missing iOS simulators; the desktop app does not
+need them.
 
 ```bash
 flutter run -d macos             # development
@@ -145,27 +170,33 @@ signing with a real Developer ID and notarising in CI is deliberately not wired
 up until the Apple Developer membership is bought — see
 [the note above](#the-binaries-are-not-signed-yet).
 
-If you are updating an existing clone across a Flutter SDK upgrade, the build
-may stop with `The sandbox is not in sync with the Podfile.lock`. The CocoaPods
-state is stale; refresh it once:
-
-```bash
-(cd macos && pod install)
-```
+Native plugins are resolved with Swift Package Manager, which Flutter runs
+itself during the build: CocoaPods is not needed. A clone made while the
+project still used it may keep an untracked `macos/Pods/` folder; delete it.
 
 ### Windows
 
-Requirements: Windows 10+, [Visual Studio 2022](https://visualstudio.microsoft.com/downloads/) with the **"Desktop development with C++"** workload.
+Requirements: Windows 10+, [Git for Windows](https://git-scm.com/download/win),
+and [Visual Studio 2022 or later](https://visualstudio.microsoft.com/downloads/)
+(Community is enough — not VS Code) with the **"Desktop development with C++"**
+workload.
+
+Turn on **Developer Mode** (Settings → System → For developers, or
+`start ms-settings:developers`): Flutter links the plugins with symlinks, and
+Windows only lets a normal user create them in that mode — without it the build
+stops with *"Building with plugins requires symlink support"*.
 
 ```powershell
 flutter run -d windows           # development
 flutter build windows --release  # → build\windows\x64\runner\Release\
 ```
 
-Optionally, package the installer with [Inno Setup](https://jrsoftware.org/isinfo.php):
+Optionally, package the installer with [Inno Setup 6](https://jrsoftware.org/isinfo.php).
+Its compiler is not put on the `PATH`; call it by its full path (this is the
+default for an install for all users):
 
 ```powershell
-iscc /DMyAppVersion=<version> installers\windows\specterchat.iss   # → dist\
+& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /DMyAppVersion=<version> installers\windows\specterchat.iss   # → dist\
 ```
 
 ### Linux
@@ -173,9 +204,17 @@ iscc /DMyAppVersion=<version> installers\windows\specterchat.iss   # → dist\
 Requirements (Debian/Ubuntu — adapt package names for other distributions):
 
 ```bash
-sudo apt-get install clang cmake ninja-build pkg-config \
-  libgtk-3-dev liblzma-dev libstdc++-12-dev
+sudo apt-get install curl git unzip xz-utils zip \
+  clang cmake ninja-build pkg-config \
+  libgtk-3-dev liblzma-dev libstdc++-12-dev \
+  libx11-dev libxi-dev desktop-file-utils
 ```
+
+`libstdc++-12-dev` is the one for Ubuntu 22.04 and Debian 12; on Ubuntu 24.04
+install `libstdc++-13-dev`. `libx11-dev` and `libxi-dev` are for the window
+plugin (`window_manager`), and `desktop-file-utils` for the packaging script,
+which downloads `appimagetool` itself. SQLite needs nothing: the `sqlite3`
+package ships its own build.
 
 ```bash
 flutter run -d linux             # development
@@ -235,6 +274,9 @@ dart run build_runner watch
 dart run drift_dev schema generate --data-classes --companions \
   drift_schemas/ test/infrastructure/persistence/generated_migrations/
 
+# Static analysis — must report no issues (the release workflow runs it)
+flutter analyze
+
 # Run all tests
 flutter test
 
@@ -243,6 +285,9 @@ flutter test test/infrastructure/persistence/
 
 # Build release (macOS)
 flutter build macos --release
+
+# Build release (Windows)
+flutter build windows --release
 
 # Build release (Linux)
 flutter build linux --release

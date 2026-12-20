@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:specterchat/domain/models/message.dart';
 import 'package:specterchat/presentation/ui/widgets/content_blocks.dart';
 import 'package:specterchat/presentation/ui/widgets/message_bubble.dart';

@@ -82,12 +82,10 @@ class DrawingSession {
     required this.keepOriginal,
     required this.freeSlots,
     required this.aspectRatio,
-    List<NPoint>? points,
-    NPoint? dragStart,
-    NPoint? dragCurrent,
-  }) : _points = points,
-       _dragStart = dragStart,
-       _dragCurrent = dragCurrent;
+    this._points,
+    this._dragStart,
+    this._dragCurrent,
+  });
 
   DrawingSession.initial({
     required double aspectRatio,

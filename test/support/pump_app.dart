@@ -1,7 +1,7 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:specterchat/core/theme.dart';
 import 'package:specterchat/presentation/providers/conversation_export_provider.dart';
 import 'package:specterchat/presentation/providers/database_provider.dart';
@@ -81,6 +81,7 @@ Future<ProviderContainer> pumpApp(
     scope(
       MaterialApp(
         theme: SpecterTheme.darkTheme,
+        builder: legacyMaterialBridge,
         home: Scaffold(body: child),
       ),
     ),

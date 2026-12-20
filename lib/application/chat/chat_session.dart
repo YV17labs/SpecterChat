@@ -51,15 +51,12 @@ final _log = Logger('ChatSession');
 class ChatSession {
   ChatSession({
     required this.conversationId,
-    required ChatSessionDepsResolver resolveDeps,
-    ChatLogic logic = const ChatLogic(),
-    ToolExecutor toolExecutor = const ToolExecutor(),
+    required this._resolveDeps,
+    this._logic = const ChatLogic(),
+    this._toolExecutor = const ToolExecutor(),
     Duration persistenceThrottle = const Duration(milliseconds: 120),
     Random? random,
-  }) : _resolveDeps = resolveDeps,
-       _logic = logic,
-       _toolExecutor = toolExecutor,
-       _persistenceInterval = persistenceThrottle,
+  }) : _persistenceInterval = persistenceThrottle,
        _random = random ?? Random();
 
   final String conversationId;

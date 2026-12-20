@@ -25,18 +25,13 @@ import 'conversation_runs.dart';
 /// totals.
 class ConversationExporter {
   ConversationExporter({
-    required IConversationRepository conversations,
-    required IMessageRepository messages,
-    required IAttachmentRepository attachments,
-    required IFileSaver files,
-    Map<String, String> app = const {},
-    DateTime Function() now = DateTime.now,
-  }) : _conversations = conversations,
-       _messages = messages,
-       _attachments = attachments,
-       _files = files,
-       _app = app,
-       _now = now;
+    required this._conversations,
+    required this._messages,
+    required this._attachments,
+    required this._files,
+    this._app = const {},
+    this._now = DateTime.now,
+  });
 
   final IConversationRepository _conversations;
   final IMessageRepository _messages;

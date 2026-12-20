@@ -14,6 +14,90 @@ changes.
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-20
+
+Requests now fit the window the server really runs the model with, the
+panel shows only what the selected model can use, and how much a model
+reasons is yours to choose. Built and tested with
+[Muse Glimmer 1.5 30B](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B)
+and [Qwen 4 35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B). No
+database change: chat history and settings are read as-is, and going back
+to 0.8.1 keeps them too — Top-K, Min-P and Repeat Penalty then come back at
+their defaults, and the reasoning level and the models' capabilities are
+ignored.
+
+### Added
+
+- **Choose how much a model reasons.** "Reasoning", under Generation,
+  leaves each model at its own default — Muse Glimmer 1.5 reasons at
+  `xhigh`, Qwen 4 at `high` — or sets Off, Minimal, Low, Medium, High,
+  Extra high or Max, globally or for one conversation. It is the OpenAI
+  API's `reasoning_effort`, and nothing is sent until you choose: no
+  single level suits every model. Off stops a model that can stop, such
+  as Qwen 4; one that cannot, such as Muse Glimmer 1.5, reasons at its
+  lowest level instead. Each reply records the level it was asked for.
+- **What a model reads and calls.** "Capabilities", under Model, says
+  whether the selected model reads images and calls tools. A server that
+  says so in its model list (mlx-serve, OpenRouter) sets them; for one
+  that does not (Ollama, LM Studio), you do, once per model. A model that
+  reads no images gets no attach button, no "Images Kept" and no picture
+  in its requests; one that calls no tools gets no MCP section and is
+  offered no tool. Until you say otherwise, a model is taken to do both,
+  as before.
+- **The context window is read from the server.** With Ollama, the panel
+  shows the window the model actually runs with — Ollama picks it for the
+  machine's memory — once the model is loaded, and keeps it for the next
+  launch. Every count, the gauge and the export are made against it. For
+  a server that does not publish its window, you still type it in.
+- **Photo Metadata for every model that takes pictures**, not only image
+  models: "Save as…" keeps a photo's metadata, or marks it as AI-made, on
+  the photos you attach to a model that reads images and on their
+  annotated copies too.
+
+### Changed
+
+- **New default sampling: temperature 1.0 and top-p 0.95** (were 0.7 and
+  1.0), what both Muse Glimmer 1.5 and Qwen 4 recommend for reasoning.
+  Only a fresh install gets them: saved settings keep their values.
+- **A fresh install looks for Ollama** (`http://localhost:11434/v1`)
+  instead of LM Studio. An install already pointed somewhere stays there.
+- **What a request may carry is weighed more closely**, so a long
+  conversation is trimmed by the app, whole exchanges at a time, rather
+  than cut by the server without a word. A picture now counts by its size
+  (a 2048 × 1370 screenshot weighs about 2,750 tokens, not 1,024), the
+  system prompt and the MCP tools' definitions are counted, and what the
+  server's own count showed the estimate missed is added to the next
+  request.
+- **The context window is no longer set per conversation**: it is the
+  server's. One set on a conversation by an earlier version is ignored.
+- **The sampling parameters a reply was generated with are kept exactly
+  as they were sent**, so a setting removed since still shows on the
+  replies that used it.
+- **Building from source takes Flutter 3.50 or later**, the latest stable
+  release: the release workflow and the DevContainer now take it rather
+  than a pinned version. On macOS, `brew install --cask flutter`.
+  CocoaPods is no longer needed there — the plugins are Swift packages,
+  which Flutter resolves during the build; an old `macos/Pods` folder can
+  be deleted. On Linux, `libx11-dev` and `libxi-dev` are needed by the
+  window plugin, and `libsqlite3-dev` no longer is: SQLite ships with the
+  app. The README lists each platform's requirements, Windows' Developer
+  Mode included.
+
+### Removed
+
+- **Top-K, Min-P and Repeat Penalty.** They are not part of the OpenAI
+  API, Ollama ignores all three, and every server sets them its own way:
+  the panel now says they are set on the server, and requests no longer
+  carry them. If you had set them for vLLM or the llama.cpp server, set
+  them there.
+
+### Fixed
+
+- **Settings are loaded before the window opens.** After a restart, the
+  panel showed the defaults until a conversation was opened; on a fresh
+  install, the first thing typed into a field could be wiped; and the
+  first model list was asked of the default server rather than yours.
+
 ## [0.8.1] - 2026-11-19
 
 Image models served by mlx-serve, and links that open. No database change:

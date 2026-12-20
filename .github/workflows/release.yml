@@ -5,14 +5,11 @@ name: Release
 # The version shown in the app (About section) comes from the tag, injected via
 # --build-name / --build-number — no manual pubspec edit needed per release.
 #
-# Run it by hand (Actions → Release → Run workflow) to test and build every
-# platform before tagging: the installers are kept as the run's artifacts,
-# versioned from pubspec.yaml, and nothing is published.
+# It runs on tags only, never on a branch: CI minutes are spent on releases.
 on:
   push:
     tags:
       - 'v*'
-  workflow_dispatch:
 
 permissions:
   contents: write          # required to create the GitHub Release
@@ -22,8 +19,7 @@ permissions:
 
 jobs:
   # ---------------------------------------------------------------------------
-  # Derive version (from the tag, else pubspec.yaml) + build number (from run
-  # number), shared by all.
+  # Derive version (from tag) + build number (from run number), shared by all.
   # ---------------------------------------------------------------------------
   version:
     runs-on: ubuntu-latest
@@ -31,14 +27,9 @@ jobs:
       version: ${{ steps.v.outputs.version }}
       build: ${{ steps.v.outputs.build }}
     steps:
-      - uses: actions/checkout@v7
       - id: v
         run: |
-          if [ "$GITHUB_REF_TYPE" = tag ]; then
-            VERSION="${GITHUB_REF_NAME#v}"   # v0.4.1 -> 0.4.1
-          else
-            VERSION="$(sed -n 's/^version: *\([0-9.]*\).*/\1/p' pubspec.yaml)"
-          fi
+          VERSION="${GITHUB_REF_NAME#v}"     # v0.4.1 -> 0.4.1
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "build=$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
           echo "Releasing version $VERSION (build $GITHUB_RUN_NUMBER)"
@@ -175,7 +166,6 @@ jobs:
   # Publish the GitHub Release with every artifact attached.
   # ---------------------------------------------------------------------------
   release:
-    if: github.ref_type == 'tag'
     needs: [version, build-macos, build-windows, build-linux]
     runs-on: ubuntu-latest
     steps:

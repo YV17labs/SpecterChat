@@ -33,9 +33,18 @@ abstract class ApiSettings with _$ApiSettings {
       _$ApiSettingsFromJson(json);
 }
 
+/// How much a reasoning model thinks before it answers: the values of the
+/// OpenAI API's `reasoning_effort`, named as it names them. [none] asks for
+/// no reasoning; a model that cannot stop gets its lowest level from its
+/// server instead. Not every model takes every value — the API says so
+/// itself — and a server answers one it does not know its own way: a
+/// nearby level, the model's default, or an error naming it.
+enum ReasoningEffort { none, minimal, low, medium, high, xhigh, max }
+
 /// Sampling settings of a text request: the OpenAI API's fields only. The
-/// defaults are what Qwen 3.8 recommends for thinking mode, Qwen being the
-/// best model to run locally for now.
+/// defaults (temperature 1.0, top-p 0.95) are what both models the app is
+/// used with recommend for reasoning: Muse Glimmer 1.5 30B and Qwen 4
+/// 35B-A3B.
 @freezed
 abstract class GenerationSettings with _$GenerationSettings {
   const factory GenerationSettings({
@@ -44,6 +53,15 @@ abstract class GenerationSettings with _$GenerationSettings {
     @Default(4096) int maxTokens,
     @Default(0.0) double frequencyPenalty,
     @Default(0.0) double presencePenalty,
+
+    /// `null`: not sent, so each model reasons as it does by default (its
+    /// own level, which no request can name for every model at once:
+    /// Muse Glimmer 1.5 defaults to `xhigh`, Qwen 4 to `high`, the API to
+    /// `medium`).
+    /// A value a later build stores and this one does not know reads as
+    /// `null`.
+    @JsonKey(unknownEnumValue: JsonKey.nullForUndefinedEnumValue)
+    ReasoningEffort? reasoningEffort,
   }) = _GenerationSettings;
 
   factory GenerationSettings.fromJson(Map<String, dynamic> json) =>

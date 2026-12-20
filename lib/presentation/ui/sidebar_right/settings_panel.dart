@@ -310,6 +310,44 @@ class _SettingsPanelState extends ConsumerState<SettingsPanel> {
         'Top-K, Min-P and Repeat Penalty are set on the server.',
         style: styles.caption,
       ),
+      const SizedBox(height: 12),
+      LabeledField(
+        label: 'Reasoning',
+        child: DropdownButtonFormField<ReasoningEffort?>(
+          // Rebuilt from the setting when it changes elsewhere (another
+          // conversation, Reset): the field only reads it at creation.
+          key: ValueKey((conversationId, generation.reasoningEffort)),
+          isExpanded: true,
+          initialValue: generation.reasoningEffort,
+          decoration: settingsInputDecoration(context, ''),
+          style: const TextStyle(fontSize: 13),
+          items: [
+            for (final effort in <ReasoningEffort?>[
+              null,
+              ...ReasoningEffort.values,
+            ])
+              DropdownMenuItem<ReasoningEffort?>(
+                value: effort,
+                child: Text(
+                  reasoningEffortLabel(effort),
+                  style: const TextStyle(fontSize: 13),
+                ),
+              ),
+          ],
+          onChanged: (effort) => _updateGeneration(
+            conversationId,
+            generation.copyWith(reasoningEffort: effort),
+          ),
+        ),
+      ),
+      const SizedBox(height: 4),
+      Text(
+        generation.reasoningEffort == null
+            ? 'Not sent: the model reasons at its own default.'
+            : 'Sent as reasoning_effort. A model without that level '
+                  'gets another one from its server, or an error.',
+        style: styles.caption,
+      ),
 
       const Divider(height: 32),
 
@@ -522,3 +560,16 @@ class _IntField extends StatelessWidget {
     );
   }
 }
+
+/// How the Reasoning field names a [ReasoningEffort]; `null` is the
+/// model's own default, which sends nothing.
+String reasoningEffortLabel(ReasoningEffort? effort) => switch (effort) {
+  null => 'Model default',
+  ReasoningEffort.none => 'Off',
+  ReasoningEffort.minimal => 'Minimal',
+  ReasoningEffort.low => 'Low',
+  ReasoningEffort.medium => 'Medium',
+  ReasoningEffort.high => 'High',
+  ReasoningEffort.xhigh => 'Extra high',
+  ReasoningEffort.max => 'Max',
+};

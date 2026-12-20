@@ -679,6 +679,32 @@ void main() {
     });
   });
 
+  group('reasoning effort', () {
+    final done = ['data: [DONE]', ''];
+    Future<Map<String, dynamic>> bodyWith(ReasoningEffort? effort) async {
+      await createService(done, selectedModel: 'muse')
+          .streamChatCompletion(
+            history: _history,
+            systemPrompt: '',
+            profile: TextRequestProfile(
+              generation: GenerationSettings(reasoningEffort: effort),
+            ),
+          )
+          .toList();
+      return interceptor.bodies.last;
+    }
+
+    test('not sent by default: the model reasons at its own level', () async {
+      expect((await bodyWith(null)).containsKey('reasoning_effort'), isFalse);
+    });
+
+    test('sent as reasoning_effort under the API name when set', () async {
+      for (final effort in ReasoningEffort.values) {
+        expect((await bodyWith(effort))['reasoning_effort'], effort.name);
+      }
+    });
+  });
+
   group('Images API model', () {
     const profile = ImageRequestProfile(api: ImageApi.imagesEndpoint);
     // A PNG signature is all the sniffer reads.

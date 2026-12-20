@@ -23,6 +23,11 @@
 
 SpecterChat connects to any OpenAI-compatible API (Ollama, LM Studio, vLLM, llama.cpp server, etc.) and lets you interact with MCP servers to extend your model's capabilities with external tools.
 
+It is built and tested with today's local reasoning models that read images
+and call tools: [Muse Glimmer 1.5 30B](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B)
+and [Qwen 4 35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B).
+Any model your server runs works the same way.
+
 ## Why SpecterChat?
 
 Existing chat clients fail at one critical thing: when an MCP tool returns an image, they either don't display it or don't forward it to the model. SpecterChat solves this — images from MCP tools are rendered inline **and** sent back to the model as base64 so it can actually see them.
@@ -69,7 +74,8 @@ Qwen-Image 2.1 served by it.
 - **Annotation editor** — circle, box or mask a region, name the colour in the prompt, optionally attach a black-and-white mask
 - **Image settings** — mode, aspect ratio, size, steps, seed, guidance, negative prompt, transparent background; global default or per conversation
 - **Tool call display** — tool name, arguments (collapsible JSON), and results
-- **Generation controls** — temperature, top-p, max tokens, frequency and presence penalties; Qwen 3.8's recommended values for thinking mode by default
+- **Generation controls** — temperature, top-p, max tokens, frequency and presence penalties; by default temperature 1.0 and top-p 0.95, what both Muse Glimmer 1.5 and Qwen 4 recommend for reasoning
+- **Reasoning level** — leave each model at its own default (Muse Glimmer 1.5 reasons at `xhigh`, Qwen 4 at `high`), or choose Off, Minimal, Low, Medium, High, Extra high or Max (the OpenAI API's `reasoning_effort`), globally or per conversation. Off works for a model that can stop reasoning, such as Qwen 4; one that cannot, such as Muse Glimmer 1.5, reasons at its lowest level
 - **Local storage** — chat history and settings persisted in SQLite
 - **Dark theme** by default
 

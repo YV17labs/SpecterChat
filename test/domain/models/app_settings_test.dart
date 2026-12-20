@@ -38,14 +38,17 @@ void main() {
   });
 
   group('GenerationSettings', () {
-    test('defaults to what Qwen 3.8 recommends for thinking mode', () {
-      const settings = GenerationSettings();
-      expect(settings.temperature, 1.0);
-      expect(settings.topP, 0.95);
-      expect(settings.maxTokens, 4096);
-      expect(settings.frequencyPenalty, 0.0);
-      expect(settings.presencePenalty, 0.0);
-    });
+    test(
+      'defaults to what Muse Glimmer 1.5 and Qwen 4 recommend for reasoning',
+      () {
+        const settings = GenerationSettings();
+        expect(settings.temperature, 1.0);
+        expect(settings.topP, 0.95);
+        expect(settings.maxTokens, 4096);
+        expect(settings.frequencyPenalty, 0.0);
+        expect(settings.presencePenalty, 0.0);
+      },
+    );
 
     test('top-k, min-p and a repeat penalty saved earlier are ignored', () {
       expect(
@@ -64,6 +67,33 @@ void main() {
       final json = settings.toJson();
       final restored = GenerationSettings.fromJson(json);
       expect(restored, settings);
+    });
+
+    test('reasoning is left to the model unless set', () {
+      expect(const GenerationSettings().reasoningEffort, isNull);
+      // Settings saved before the field existed.
+      expect(
+        GenerationSettings.fromJson(const {'temperature': 0.5}).reasoningEffort,
+        isNull,
+      );
+    });
+
+    test('a reasoning effort roundtrips under its API name', () {
+      for (final effort in ReasoningEffort.values) {
+        final json = GenerationSettings(reasoningEffort: effort).toJson();
+        expect(json['reasoningEffort'], effort.name);
+        expect(GenerationSettings.fromJson(json).reasoningEffort, effort);
+      }
+    });
+
+    test('an effort a later build stored reads as the model default', () {
+      expect(
+        GenerationSettings.fromJson(const {
+          'temperature': 0.5,
+          'reasoningEffort': 'ultra',
+        }),
+        const GenerationSettings(temperature: 0.5),
+      );
     });
   });
 

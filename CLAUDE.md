@@ -929,6 +929,19 @@ no Ollama `/api/show`, no probing request.
   changes nothing, while top_p and the frequency and presence penalties
   apply), and every server sets them its own way; the panel says they are
   set on the server
+- Reasoning is the OpenAI API's `reasoning_effort` and nothing else
+  (`GenerationSettings.reasoningEffort`, "Reasoning" under Generation): no
+  `chat_template_kwargs`, `enable_thinking` or Ollama `think`. `null`, the
+  default, sends nothing, so each model reasons at its own default level —
+  any one value would override some model's (Muse Glimmer 1.5 defaults to
+  `xhigh`, Qwen 4 to `high`, the API to `medium`). `none` is "Off"; a
+  model that cannot stop gets its lowest level from Ollama (checked on
+  0.40.25 with Muse Glimmer 1.5: `none` reasons exactly like `low`, an
+  unknown value like no field). Qwen 4 can stop (its card's `off`)
+- The models the app is built and tested with, and whose recommendations
+  set the defaults (temperature 1.0, top-p 0.95 for reasoning):
+  [Muse Glimmer 1.5 30B](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B)
+  and [Qwen 4 35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B)
 - MCP via Streamable HTTP transport only (no stdio)
 - Image handling is critical: MCP ImageContent must be displayed AND
   forwarded to the model as base64 image_url content blocks

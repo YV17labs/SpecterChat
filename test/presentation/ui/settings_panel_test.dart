@@ -127,6 +127,86 @@ void main() {
     expect(find.textContaining('set on the server'), findsOneWidget);
   });
 
+  group('Reasoning', () {
+    Finder field() => find.byType(DropdownButtonFormField<ReasoningEffort?>);
+
+    Future<void> choose(WidgetTester tester, String label) async {
+      await tester.scrollUntilVisible(
+        field(),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(field());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label).last);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('the model default until a level is chosen', (tester) async {
+      final container = await _pumpPanel(tester);
+      expect(
+        find.descendant(of: field(), matching: find.text('Model default')),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Not sent'), findsOneWidget);
+
+      await choose(tester, 'Low');
+      expect(
+        container.read(settingsProvider).generation.reasoningEffort,
+        ReasoningEffort.low,
+      );
+      expect(find.textContaining('Sent as reasoning_effort'), findsOneWidget);
+
+      await choose(tester, 'Model default');
+      expect(
+        container.read(settingsProvider).generation.reasoningEffort,
+        isNull,
+      );
+    });
+
+    testWidgets('offers every level of the API, Off included', (tester) async {
+      await _pumpPanel(tester);
+      await tester.scrollUntilVisible(
+        field(),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(field());
+      await tester.pumpAndSettle();
+      for (final label in [
+        'Model default',
+        'Off',
+        'Minimal',
+        'Low',
+        'Medium',
+        'High',
+        'Extra high',
+        'Max',
+      ]) {
+        expect(find.text(label), findsWidgets, reason: label);
+      }
+    });
+
+    testWidgets('a conversation keeps its own level', (tester) async {
+      final harness = TestHarness();
+      final container = await _pumpPanel(tester, harness: harness);
+      final id = await harness.conversations.createConversation();
+      container.read(conversationControllerProvider.notifier).select(id);
+      await tester.pumpAndSettle();
+
+      await choose(tester, 'High');
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(
+        harness.conversations.rows[id]!.settings!.generation!.reasoningEffort,
+        ReasoningEffort.high,
+      );
+      expect(
+        container.read(settingsProvider).generation.reasoningEffort,
+        isNull,
+      );
+    });
+  });
+
   group('Context Length', () {
     Finder field() => _fieldOf('Context Length');
 

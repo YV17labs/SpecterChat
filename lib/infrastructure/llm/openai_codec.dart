@@ -81,6 +81,9 @@ class OpenAiCodec {
           'max_tokens': g.maxTokens,
           'frequency_penalty': g.frequencyPenalty,
           'presence_penalty': g.presencePenalty,
+          // Left out unless set: each model then reasons at its own default.
+          if (g.reasoningEffort case final effort?)
+            'reasoning_effort': effort.name,
           if (toolsApi.isNotEmpty) ...{
             'tools': toolsApi,
             'tool_choice': 'auto',

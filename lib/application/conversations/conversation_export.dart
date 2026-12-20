@@ -182,7 +182,9 @@ const _guide = {
       'one run (see runs).',
   'request':
       'Each assistant turn records in stats what its request carried: the '
-      'model, endpoint and sampling parameters (stats.generation), or the '
+      'model, endpoint and sampling parameters (stats.generation; its '
+      'reasoningEffort is the reasoning_effort sent, null when none was '
+      'and the model reasoned at its own default), or the '
       'image options for an image model (stats.image, with stats.imageApi '
       'saying how it was asked); the system prompt '
       "as sent — the user's prompt followed by the MCP servers' "

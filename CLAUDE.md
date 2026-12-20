@@ -215,6 +215,56 @@ flutter run -d macos       # macOS (primary)
 flutter run -d linux       # Linux (DevContainer)
 ```
 
+## Releases
+
+Claude makes the releases, start to finish: the user no longer does any
+step by hand. One is made when the user asks for it.
+
+**CI runs on `v*` tags only** (`.github/workflows/release.yml`), never on
+a branch: CI minutes are spent on releases. No branch, PR or
+`workflow_dispatch` trigger, and no run started on `main` to check
+something before tagging. Pushing `main` runs nothing.
+
+1. **Version.** Semantic versioning; below 1.0.0 the *minor* number
+   carries breaking changes (a removed setting, a changed default that
+   changes replies), the patch number fixes only. Look at what changed
+   since the last tag (`git log <last-tag>..HEAD`, the database schema,
+   the settings models) and decide.
+2. **CHANGELOG.** A `## [X.Y.Z] - YYYY-MM-DD` entry above the previous
+   one, `## [Unreleased]` left empty above it: a summary paragraph (what
+   the version is about, whether the database changed, what going back
+   to the previous version keeps), then `### Added` / `### Changed` /
+   `### Removed` / `### Fixed` / `### Security` — Keep a Changelog's
+   sections only. Written for the app's users, bold lead per item;
+   facts checked in the code at the previous tag (old defaults, what was
+   sent), never from memory. Name only the current models (see Key
+   Architecture Decisions).
+3. **`pubspec.yaml` version** `X.Y.Z+N`, N the previous build number
+   plus one (the workflow injects the tag's version anyway).
+4. **Verify before tagging**, locally: `flutter analyze` (zero issues),
+   `flutter test`, `flutter build macos --release`, and the Linux test
+   job in a clean `ubuntu:24.04` container with only the packages the
+   workflow installs. Windows is only built by the tag's run.
+5. **Commit on `main`** ("Release X.Y.Z": the CHANGELOG entry and the
+   version), no Claude attribution, and push.
+6. **Publish**: `gh release create vX.Y.Z --target main --title vX.Y.Z
+   --notes-file <notes>`, which creates the tag and starts the workflow.
+   The notes are the release template every earlier release uses:
+
+   ```
+   ## What's Changed
+
+   <the CHANGELOG entry, without its "## [X.Y.Z]" heading>
+
+   **Full Changelog**: https://github.com/YV17labs/SpecterChat/compare/v<previous>...vX.Y.Z
+   ```
+7. **Watch the run** (`gh run watch`) until every job passes and the
+   release holds its four installers (`.dmg`, `-setup.exe`, `.AppImage`,
+   `.deb`); report the result and the release link.
+8. **If the run fails**: fix on `main` (verified locally as in 4), then
+   `gh release delete vX.Y.Z --cleanup-tag --yes` and create it again as
+   in 6, with the same notes. That is the only retry.
+
 ## Code Generation
 After modifying any Freezed model or Drift database:
 ```bash
